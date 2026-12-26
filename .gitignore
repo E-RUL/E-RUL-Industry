@@ -1,0 +1,10 @@
+/dist/
+/build/
+*.jar
+*.class
+*.log
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.iml

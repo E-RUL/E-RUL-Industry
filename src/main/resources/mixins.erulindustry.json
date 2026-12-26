@@ -1,0 +1,29 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.erul.industry.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "NacPatternSlotAccess",
+    "MixinHaloMachineEnergy",
+    "MixinHaloMultiEnergy",
+    "MixinHaloResearch",
+    "MixinHaloAssembly",
+    "MixinHaloWarp",
+    "MixinHaloWarpTheory",
+    "MixinNacOrderFluids",
+    "MixinNacHost",
+    "MixinNacBath",
+    "MixinNacBio",
+    "MixinNacCoolant",
+    "MixinNacOptics"
+  ],
+  "server": [],
+  "client": [
+    "MixinHaloTravelTargets",
+    "MixinNacGtCasing"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
