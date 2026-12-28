@@ -50,7 +50,7 @@ final class BayScreen extends IndustryScreen {
     void supplies(){
         int n=v[BASE]*v[CAP];
         String[] what={"活化细胞","狂暴细胞","水晶粉","原液","熔融基底","稳定剂"};
-        int[] need={n,v[RAGE]*v[CAP],n,250*n,288*n,wanted()};
+        int[] need={n,v[RAGE]*v[CAP],n,250*n,EdenRecipes.BASE_MB*n,wanted()};
         int[] key={ACTIVE,RAMPANT,CRYSTAL,SERUM,METAL,STABLE};
         text("◇  下批需求   /   流体 mB",186,I+4,118,gold);
         for(int i=0;i<6;i++){
@@ -67,7 +67,7 @@ final class BayScreen extends IndustryScreen {
         if(grow){
             int p=v[CAP],n=p*v[BASE];
             String[] what={"活化细胞","狂暴细胞","神秘水晶粉","原液 mB","基底 mB","稳定剂 mB"};
-            int[] need={n,p*v[RAGE],n,n*250,n*288,wanted()};
+            int[] need={n,p*v[RAGE],n,n*250,n*EdenRecipes.BASE_MB,wanted()};
             int[] key={ACTIVE,RAMPANT,CRYSTAL,SERUM,METAL,STABLE};
             for(int i=0;i<6;i++){
                 int x=15+149*(i/3),y=B+(2*(i%3)+1)*D/6,have=v[key[i]];
@@ -81,6 +81,17 @@ final class BayScreen extends IndustryScreen {
         pair("输出",v[STATE]==7?"空间不足":"按批检查",185,I+49,118,v[STATE]==7?red:soft);
         text(grow?"目标信号 "+v[DEMAND]+"    实收 "+v[INPUT]:"由总线投料匹配分化配方",185,I+66,118,ink);
     }
+    @Override void snapshot(){
+        key(m.feedback>System.currentTimeMillis());
+        for(int i=0;i<OFFSET;i++){
+            if(i==PROGRESS||i==ACTIVITY||i==COOL)continue;
+            if(i>=ACTIVE&&!grow)continue;
+            key(v[i]);
+        }
+        key((v[COOL]+19)/20);
+        if(!grow && page==0)key((v[TOTAL]-v[PROGRESS]+19)/20);
+    }
+    @Override double meter(){return v[TOTAL]>0?(double)v[PROGRESS]/v[TOTAL]:0;}
     @Override void content(){
         String pos=has(LINK)&&v[DOCK]>=0?POSITION[v[DOCK]]:"未连接";
         header(grow?"PROLIFERATION":"DIFFERENTIATION",(grow?"血钢增殖模块":"血钢分化模块")+"    /    "+pos,has(FORMED),m.feedback>System.currentTimeMillis(),1);

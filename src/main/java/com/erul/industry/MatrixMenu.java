@@ -27,12 +27,15 @@ public final class MatrixMenu extends Container {
             TileEntity t=w.func_147438_o(x,y,z);
             if(!(t instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity))return null;
             Object m=((gregtech.api.interfaces.tileentity.IGregTechTileEntity)t).getMetaTileEntity();
+            if(id==4 && m instanceof StabilizerTile)return new PulseMenu((StabilizerTile)m);
+            if(id==3 && m instanceof PulseTile)return new PulseMenu((PulseTile)m);
             if(id==2 && m instanceof EdenModule)return new BayMenu(p,(EdenModule)m);
             if(id==1 && m instanceof EdenTile)return new EdenMenu(p,(EdenTile)m);
             return id==0 && m instanceof MatrixTile?new MatrixMenu(p,(MatrixTile)m):null;
         }
         @Override @SideOnly(Side.CLIENT) public Object getClientGuiElement(int id,EntityPlayer p,World w,int x,int y,int z){
             Object result=getServerGuiElement(id,p,w,x,y,z);
+            if(result instanceof PulseMenu)return new PulseScreen((PulseMenu)result);
             if(result instanceof BayMenu)return new BayScreen((BayMenu)result);
             if(result instanceof EdenMenu)return new EdenScreen((EdenMenu)result);
             MatrixMenu menu=(MatrixMenu)result;

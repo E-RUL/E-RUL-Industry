@@ -27,13 +27,16 @@ public final class DispatchNei extends RecipeMapFrontend {
     }
     public static void init() {
         NacGoldArea.init();
-        RoomPreview.register();
+        DispatchView view=new DispatchView();
+        cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(view);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(view);
+        API.hideItem(new ItemStack(NacModule.block));
         ResearchNei.init();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new RoomLocator());
         cpw.mods.fml.client.registry.ClientRegistry.bindTileEntitySpecialRenderer(DispatchTile.class,new RoomRenderer());
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(new DispatchPatterns.Listener());
         display=RecipeMapBuilder.of(ID).maxIO(32,1,12,0).minInputs(1,0)
-            .frontend(DispatchNei::new).neiHandlerInfo(b->b.setDisplayStack(new ItemStack(NacModule.block))
+            .frontend(DispatchNei::new).neiHandlerInfo(b->b.setDisplayStack(DispatchMachine.stack())
                 .setShowOverlayButton(true).setMaxRecipesPerPage(1)
                 .setWidth(244).setHeight(268).setWindowWidth(278)).build();
     }
@@ -43,7 +46,7 @@ public final class DispatchNei extends RecipeMapFrontend {
         for(OpticalPlan p:DispatchTile.plans)
             groups.computeIfAbsent(p.product,k->new ArrayList<>()).add(p);
         for(List<OpticalPlan> group:groups.values()) publishGroup(group);
-        API.addRecipeCatalyst(new ItemStack(NacModule.block),ID);
+        API.addRecipeCatalyst(DispatchMachine.stack(),ID);
     }
 
     // Only collapse a full Cartesian product. Never advertise an unsupported mix.

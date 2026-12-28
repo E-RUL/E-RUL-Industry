@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.erul.industry.flight",
+  "plugin": "com.erul.industry.FlightMixins",
+  "compatibilityLevel": "JAVA_8"
+}

@@ -21,6 +21,15 @@ import gregtech.common.tileentities.machines.IDualInputInventoryWithPattern;
 import net.minecraftforge.common.util.ForgeDirection;
 
 public final class DispatchTile extends TileEntity implements ISurvivalConstructable, ITileWithModularUI {
+    IGregTechTileEntity host;
+    boolean live(){
+        return field_145850_b!=null && field_145850_b.func_72899_e(field_145851_c,field_145848_d,field_145849_e) &&
+            DispatchMachine.resolve(field_145850_b.func_147438_o(field_145851_c,field_145848_d,field_145849_e))==this;
+    }
+    @Override public void func_70296_d(){
+        if(host==null)super.func_70296_d();
+        else host.func_70296_d();
+    }
     public static List<OpticalPlan> plans = Collections.emptyList();
     private static final Map<String,OpticalPlan> jobs=new HashMap<>();
     public static void loadPlans() {
@@ -64,7 +73,7 @@ public final class DispatchTile extends TileEntity implements ISurvivalConstruct
         return ready && linked==host && !func_145837_r() && host.isValid() && host.mMachine
             && field_145850_b!=null && !field_145850_b.field_72995_K
             && field_145850_b.func_72899_e(field_145851_c,field_145848_d,field_145849_e)
-            && field_145850_b.func_147438_o(field_145851_c,field_145848_d,field_145849_e)==this;
+            && live();
     }
     boolean wireless() { return upgrades!=null && upgrades.wireless(detectedOwner); }
     OpticalPlan currentPlan() { return jobs.get(job); }
@@ -122,7 +131,7 @@ public final class DispatchTile extends TileEntity implements ISurvivalConstruct
 
     // Only send the controller orientations and module origins, never inventories or a block list.
     private static final int[] NO_LAYOUT=new int[0];
-    private int[] goldLayout=NO_LAYOUT;
+    int[] goldLayout=NO_LAYOUT;
     private int[] layout() {
         if(!ready || !enabled() || linked==null || !linked.mMachine || !identity(linked).equals(binding))return NO_LAYOUT;
         List<MTENanochipAssemblyModuleBase<?>> list=linked.getModules();
@@ -210,7 +219,7 @@ public final class DispatchTile extends TileEntity implements ISurvivalConstruct
         ForgeDirection front=locate();
         if(front==null) { status="未找到 NAC 主机"; return null; }
         // Only infer a face for old or automatically placed blocks without placement metadata.
-        if(!field_145850_b.field_72995_K && func_145832_p()<2)
+        if(host==null && !field_145850_b.field_72995_K && func_145832_p()<2)
             field_145850_b.func_72921_c(field_145851_c,field_145848_d,field_145849_e,front.ordinal(),2);
         String issue=DispatchRoom.validate(this,front,roomVersion);
         if(issue!=null) {
@@ -427,7 +436,7 @@ public final class DispatchTile extends TileEntity implements ISurvivalConstruct
     boolean accessible(EntityPlayer p) {
         return !func_145837_r() && p.field_70170_p==field_145850_b
             && p.func_70092_e(field_145851_c+.5,field_145848_d+.5,field_145849_e+.5)<=64
-            && field_145850_b.func_147438_o(field_145851_c,field_145848_d,field_145849_e)==this;
+            && live();
     }
     private boolean owner(EntityPlayer p,MTENanochipAssemblyComplex host) {
         return host!=null && p.func_110124_au().equals(host.getBaseMetaTileEntity().getOwnerUuid());

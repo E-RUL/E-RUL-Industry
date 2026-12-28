@@ -67,7 +67,7 @@ final class EdenBatch {
         Stock next=new Stock(stock.items,stock.fluids);
         if(r>0){
             GTRecipe batch=boost.copy();
-            batch.mFluidInputs=new FluidStack[]{serum(1000),gregtech.api.enums.Materials.MoltenProtoHalkoniteBase.getFluid(1152)};
+            batch.mFluidInputs=new FluidStack[]{boost.mFluidInputs[0].copy(), boost.mFluidInputs[1].copy()};
             if(!next.take(batch,r*parallel))return false;
             int left=actual;
             for(FluidStack f:next.fluids)if(f!=null && f.getFluid()==Industry.STABILIZER){

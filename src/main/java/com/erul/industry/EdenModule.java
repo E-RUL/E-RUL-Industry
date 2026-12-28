@@ -10,7 +10,6 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import gregtech.api.casing.Casings;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.util.MultiblockTooltipBuilder;
@@ -21,7 +20,7 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 /** Physical production bay. A dock is defined by the two front faces, never by a saved tile reference. */
-public final class EdenModule extends MTEExtendedPowerMultiBlockBase<EdenModule> implements ISurvivalConstructable {
+public final class EdenModule extends IndustryController<EdenModule> implements ISurvivalConstructable {
     public static final int GROW=31893,BRANCH=31894;
     static ItemStack growthController,branchController;
     // Looking from the entrance toward the tree. The bay faces look inward.
@@ -138,6 +137,14 @@ public final class EdenModule extends MTEExtendedPowerMultiBlockBase<EdenModule>
         return mMachine?-1:survivalBuildPiece("bay",s,2,2,0,budget,env,false,true);
     }
     boolean shell;
+    @Override protected String shortStatus() {
+        if (!mMachine) return "检查模块结构与仓室";
+        if (!getBaseMetaTileEntity().isAllowedToWork()) return "模块已关闭";
+        EdenTile tree = parent();
+        if (tree == null) return "未连接主控";
+        if (!tree.ready()) return tree.seeds() == 0 ? "缺少母本" : "主控未就绪";
+        return cooldown > 0 ? "失控冷却" : EdenTile.statusText(status);
+    }
     String missing(){
         return (mInputBusses.isEmpty()?" 输入总线":"")+(mOutputBusses.isEmpty()?" 输出总线":"")+(mInputHatches.isEmpty()?" 流体输入仓":"");
     }
@@ -174,14 +181,13 @@ public final class EdenModule extends MTEExtendedPowerMultiBlockBase<EdenModule>
     @Override protected MultiblockTooltipBuilder createTooltip(){
         String where="模块白金外壳";
         return new MultiblockTooltipBuilder().addMachineType(grow?"血钢增殖":"血钢分化")
-            .addInfo("从总控沿绿线向外 6 或 12 格，向左或右 3 格")
-            .addInfo("放在橙色定位标记上，模块正面朝向中间走道")
-            .addInfo("主控供电与保种，物料接本模块")
-            .addInfo(grow?"原液、熔融基底和可选稳定剂分仓接入":"从本模块输入总线消耗血钢干细胞团")
-            .addInfo(grow?"状态检测仓直出抑制等级，送到主机右邻外壳正面":"完全体前分化产量减半")
-            .addInfo("可选状态检测仓替换白金外壳，正面输出红石")
-            .beginStructureBlock(5,3,4,true).addController("正面底边中央")
-            .addInputBus(where,1).addOutputBus(where,1).addInputHatch(where,1).toolTipFinisher("厄瑞工业");
+            .addInfo(grow ? "利用伊甸园的母本增殖血钢干细胞团。" : "将血钢干细胞团分化为专用组织。")
+            .beginStructureBlock(5,3,4,true).addController("正面底边中央，朝向中间走道")
+            .addStructureInfo("沿总控绿线外退 6 或 12 格。")
+            .addStructureInfo("向左或右 3 格，在橙色标记上放模块主机。")
+            .addStructureInfo("总控供电与保种，物料接本模块。白金外壳可换状态检测仓。")
+            .addStructureInfo(grow ? "原液、熔融基底和稳定剂分仓接入。抑制信号接主机右邻外壳正面。" : "干细胞团接本模块输入总线。")
+            .addInputBus(where,1).addOutputBus(where,1).addInputHatch(where,1).toolTipFinisher();
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity b,ForgeDirection side,ForgeDirection face,int color,boolean active,boolean redstone){
         return MatrixBlocks.controller(side,face,grow?4:5);

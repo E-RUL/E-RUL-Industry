@@ -92,7 +92,7 @@ public final class NacGoldArea {
         World w=Minecraft.func_71410_x().field_71441_e;
         if(active.keySet().removeIf(t->t.func_145831_w()!=w || t.func_145837_r()
                 || !w.func_72899_e(t.field_145851_c,t.field_145848_d,t.field_145849_e)
-                || w.func_147438_o(t.field_145851_c,t.field_145848_d,t.field_145849_e)!=t))publish(w);
+                || !t.live()))publish(w);
     }
     private static void publish(World w) {
         NacGoldArea before=visible,after=new NacGoldArea(active.isEmpty()?null:w,null);

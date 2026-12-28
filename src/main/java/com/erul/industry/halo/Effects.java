@@ -72,7 +72,7 @@ public final class Effects {
         } else if (s.on(SPEED) && !cap.field_75100_b) speed=s.get(WALK)/10d-1;
         update(p.func_110148_a(SharedMonsterAttributes.field_111263_d),WALK_MOD,speed,2);
         update(p.func_110148_a(SharedMonsterAttributes.field_111266_c),RESIST_MOD,s.on(KNOCKBACK)?1:0,0);
-        if (s.on(PROTECT)) {
+        if (com.erul.industry.ErosionDeath.protection(s.on(PROTECT),p)) {
             p.func_70606_j(p.func_110138_aP());
             p.field_70143_R=0;
             p.field_70725_aQ=0;

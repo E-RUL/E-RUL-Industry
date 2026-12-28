@@ -83,6 +83,10 @@ public final class NacGoldAtlas extends TextureAtlasSprite {
     }
     public static IIcon resolve(IIcon original,Block block,IBlockAccess view,int x,int y,int z) {
         if((block!=casing && block!=dispatch) || original==null || !NacGoldArea.contains(view,x,y,z)) return original;
+        return goldIcon(original);
+    }
+    static IIcon goldIcon(IIcon original){
+        if(original==null)return null;
         NacGoldAtlas tile=sprites.get(original.func_94215_i());
         return tile!=null && tile.loaded?tile:original;
     }

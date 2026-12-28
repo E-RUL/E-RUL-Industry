@@ -14,7 +14,8 @@ final class RoomRenderer extends TileEntitySpecialRenderer {
 
     @Override public void func_147500_a(TileEntity tile,double x,double y,double z,float partial) {
         int flags=((DispatchTile)tile).display, dir=flags&7;
-        int front=tile.func_145832_p();
+        DispatchTile d=(DispatchTile)tile;
+        int front=d.host==null?tile.func_145832_p():d.host.getFrontFacing().ordinal();
         if(front<2 || front>5) front=3;
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT|GL11.GL_CURRENT_BIT|GL11.GL_LIGHTING_BIT);

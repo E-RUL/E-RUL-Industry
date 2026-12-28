@@ -29,7 +29,7 @@ final class FaultOverlay {
                 double y=positions[i+2]+.5-RenderManager.field_78726_c;
                 double z=positions[i+3]+.5-RenderManager.field_78723_d;
                 double dist=sqrt(x*x+y*y+z*z);
-                int kind=positions[i],color=kind==2?0xffbb23:kind==3?0x52ceff:0xff353b;
+                int kind=positions[i],color=kind==4?0xb995ff:kind==2?0xffbb23:kind==3?0x52ceff:0xff353b;
                 glPushMatrix();
                 try{
                     glTranslated(x,y,z);
@@ -51,7 +51,7 @@ final class FaultOverlay {
                     glRotated(RenderManager.field_78727_a.field_78732_j,1,0,0);
                     double scale=max(.026,dist*.00295);
                     glTranslated(0,.7+scale*12,0);glScaled(-scale,-scale,scale);
-                    String label="#"+(1+i/4)+" "+round(dist)+"m";
+                    String label=(kind==4?"◆ ":"#")+(1+i/4)+" "+round(dist)+"m";
                     FontRenderer font=mc.field_71466_p;
                     int left=-font.func_78256_a(label)/2;
                     glDisable(GL_TEXTURE_2D);glDisable(GL_CULL_FACE);

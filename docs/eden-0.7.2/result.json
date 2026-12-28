@@ -1,0 +1,378 @@
+{
+  "checks": {
+    "formed": true,
+    "faults": true,
+    "restored": true,
+    "manual127": true,
+    "target128": true,
+    "monitor": true,
+    "sprout": true,
+    "saved": true,
+    "branchMenu": true,
+    "growth": true,
+    "growthMenu": true,
+    "mature": true,
+    "analog": true,
+    "safe": true,
+    "isolated": true,
+    "alarm": true,
+    "shortByOne": true,
+    "boost": true,
+    "fluid": true,
+    "branch": true,
+    "credited": true,
+    "matrix": true,
+    "matrixMenu": true,
+    "matrixMeter": true,
+    "paid": true,
+    "assembly": true,
+    "mainStillFormed": true,
+    "assemblyRead": true,
+    "assemblyBatch": true,
+    "assemblyAfter": true,
+    "shiftSeed": true,
+    "rejectWrong": true,
+    "slotFrames": 7852,
+    "idleFrames": 903,
+    "idleFPS": 226.03368247685404,
+    "idleUploads": 0
+  },
+  "samples": {
+    "steady": {
+      "frames": 903,
+      "seconds": 3.991,
+      "fps": 226.03,
+      "medianMs": 4.07,
+      "p95Ms": 6.89,
+      "maxMs": 78.88,
+      "uploads": 0
+    },
+    "quiet": {
+      "frames": 550,
+      "seconds": 2.44,
+      "fps": 225.02,
+      "medianMs": 4.18,
+      "p95Ms": 7.08,
+      "maxMs": 9.8,
+      "uploads": 0
+    },
+    "pages": {
+      "frames": 839,
+      "seconds": 4.49,
+      "fps": 186.63,
+      "medianMs": 4.4,
+      "p95Ms": 8.43,
+      "maxMs": 100.58,
+      "uploads": 10
+    },
+    "bay": {
+      "frames": 569,
+      "seconds": 2.741,
+      "fps": 207.19,
+      "medianMs": 4.26,
+      "p95Ms": 7.85,
+      "maxMs": 83.32,
+      "uploads": 0
+    },
+    "blood": {
+      "frames": 445,
+      "seconds": 2.348,
+      "fps": 189.14,
+      "medianMs": 4.56,
+      "p95Ms": 8.35,
+      "maxMs": 78.64,
+      "uploads": 0
+    },
+    "matrix": {
+      "frames": 660,
+      "seconds": 3.443,
+      "fps": 191.4,
+      "medianMs": 4.32,
+      "p95Ms": 8.91,
+      "maxMs": 79.23,
+      "uploads": 3
+    },
+    "eden": {
+      "frames": 537,
+      "seconds": 2.995,
+      "fps": 178.98,
+      "medianMs": 4.48,
+      "p95Ms": 8.49,
+      "maxMs": 174.41,
+      "uploads": 1
+    },
+    "lost": {
+      "frames": 535,
+      "seconds": 2.893,
+      "fps": 184.55,
+      "medianMs": 4.53,
+      "p95Ms": 8.75,
+      "maxMs": 140.7,
+      "uploads": 2
+    },
+    "branch": {
+      "frames": 198,
+      "seconds": 0.989,
+      "fps": 199.12,
+      "medianMs": 4.1,
+      "p95Ms": 9.73,
+      "maxMs": 80.49,
+      "uploads": 0
+    },
+    "crystal": {
+      "frames": 170,
+      "seconds": 1.083,
+      "fps": 156.11,
+      "medianMs": 5.12,
+      "p95Ms": 9.96,
+      "maxMs": 89.22,
+      "uploads": 0
+    },
+    "gif-blood": {
+      "frames": 65,
+      "timeMs": 2380,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-crystal": {
+      "frames": 28,
+      "timeMs": 1100,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-eden": {
+      "frames": 79,
+      "timeMs": 3020,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-glancing": {
+      "frames": 46,
+      "timeMs": 1570,
+      "pixels": [
+        1088,
+        516
+      ]
+    },
+    "gif-lost": {
+      "frames": 78,
+      "timeMs": 2910,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-matrix": {
+      "frames": 95,
+      "timeMs": 3460,
+      "pixels": [
+        948,
+        834
+      ]
+    }
+  },
+  "repeatChecks": {
+    "formed": true,
+    "faults": true,
+    "restored": true,
+    "manual127": true,
+    "target128": true,
+    "monitor": true,
+    "sprout": true,
+    "saved": true,
+    "branchMenu": true,
+    "growth": true,
+    "growthMenu": true,
+    "mature": true,
+    "analog": true,
+    "safe": true,
+    "isolated": true,
+    "alarm": true,
+    "shortByOne": true,
+    "boost": true,
+    "fluid": true,
+    "branch": true,
+    "credited": true,
+    "matrix": true,
+    "matrixMenu": true,
+    "matrixMeter": true,
+    "paid": true,
+    "assembly": true,
+    "mainStillFormed": true,
+    "assemblyRead": true,
+    "assemblyBatch": true,
+    "assemblyAfter": true,
+    "shiftSeed": true,
+    "rejectWrong": true,
+    "slotFrames": 7670,
+    "idleFrames": 883,
+    "idleFPS": 220.66824850607347,
+    "idleUploads": 0
+  },
+  "repeatSamples": {
+    "steady": {
+      "frames": 883,
+      "seconds": 3.997,
+      "fps": 220.67,
+      "medianMs": 4.21,
+      "p95Ms": 6.83,
+      "maxMs": 73.5,
+      "uploads": 0
+    },
+    "quiet": {
+      "frames": 543,
+      "seconds": 2.442,
+      "fps": 221.92,
+      "medianMs": 4.25,
+      "p95Ms": 6.83,
+      "maxMs": 9.08,
+      "uploads": 0
+    },
+    "pages": {
+      "frames": 815,
+      "seconds": 4.506,
+      "fps": 180.66,
+      "medianMs": 4.55,
+      "p95Ms": 8.7,
+      "maxMs": 93.17,
+      "uploads": 10
+    },
+    "bay": {
+      "frames": 551,
+      "seconds": 2.745,
+      "fps": 200.36,
+      "medianMs": 4.41,
+      "p95Ms": 7.7,
+      "maxMs": 108.59,
+      "uploads": 0
+    },
+    "blood": {
+      "frames": 424,
+      "seconds": 2.352,
+      "fps": 179.84,
+      "medianMs": 4.88,
+      "p95Ms": 8.04,
+      "maxMs": 79.07,
+      "uploads": 0
+    },
+    "matrix": {
+      "frames": 680,
+      "seconds": 3.445,
+      "fps": 197.08,
+      "medianMs": 4.31,
+      "p95Ms": 8.28,
+      "maxMs": 82.14,
+      "uploads": 3
+    },
+    "eden": {
+      "frames": 495,
+      "seconds": 3.029,
+      "fps": 163.1,
+      "medianMs": 4.82,
+      "p95Ms": 9.31,
+      "maxMs": 212.13,
+      "uploads": 1
+    },
+    "lost": {
+      "frames": 495,
+      "seconds": 2.897,
+      "fps": 170.5,
+      "medianMs": 4.89,
+      "p95Ms": 9.48,
+      "maxMs": 136.34,
+      "uploads": 3
+    },
+    "branch": {
+      "frames": 197,
+      "seconds": 0.99,
+      "fps": 198.01,
+      "medianMs": 4.19,
+      "p95Ms": 7.44,
+      "maxMs": 84.78,
+      "uploads": 0
+    },
+    "crystal": {
+      "frames": 167,
+      "seconds": 1.09,
+      "fps": 152.3,
+      "medianMs": 5.38,
+      "p95Ms": 8.81,
+      "maxMs": 86.84,
+      "uploads": 0
+    },
+    "gif-blood": {
+      "frames": 65,
+      "timeMs": 2370,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-crystal": {
+      "frames": 29,
+      "timeMs": 1130,
+      "pixels": [
+        948,
+        834
+      ]
+    },
+    "gif-glancing": {
+      "frames": 41,
+      "timeMs": 1410,
+      "pixels": [
+        1088,
+        516
+      ]
+    }
+  },
+  "activeSeals": [
+    "erulindustry:textures/model/seal_heart.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_vine.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_rim.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_root.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_bind.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_crown.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_chain.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_oath.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_altar.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_orb.png af=16.0 lod=-0.5 min=9987"
+  ],
+  "firstReadBeforeMatrixActive": [
+    "erulindustry:textures/model/seal_heart.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_vine.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_rim.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_root.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_bind.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_crown.png af=16.0 lod=-0.5 min=9987",
+    "erulindustry:textures/model/seal_chain.png af=1.0 lod=0.0 min=9728",
+    "erulindustry:textures/model/seal_oath.png af=1.0 lod=0.0 min=9728",
+    "erulindustry:textures/model/seal_altar.png af=1.0 lod=0.0 min=9728",
+    "erulindustry:textures/model/seal_orb.png af=1.0 lod=0.0 min=9728"
+  ],
+  "eden72a-arc": {
+    "frames": 46,
+    "region": [
+      576,
+      476,
+      864,
+      490
+    ],
+    "maxMeanDelta": 0.52777099609375
+  },
+  "eden72b-arc": {
+    "frames": 41,
+    "region": [
+      576,
+      486,
+      864,
+      505
+    ],
+    "maxMeanDelta": 0.3980865478515625
+  }
+}

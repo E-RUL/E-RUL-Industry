@@ -2,6 +2,9 @@ package com.erul.industry;
 
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
+import org.lwjgl.opengl.GLContext;
+import static org.lwjgl.opengl.EXTTextureFilterAnisotropic.*;
+import static org.lwjgl.opengl.GL14.GL_TEXTURE_LOD_BIAS;
 import static java.lang.Math.*;
 import static org.lwjgl.opengl.GL11.*;
 
@@ -126,6 +129,13 @@ public final class EdenRenderer {
             org.lwjgl.opengl.GL30.glGenerateMipmap(GL_TEXTURE_2D);
             glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
             glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+            // Only these standalone seals use the sharper footprint. Keep the
+            // ordinary trilinear chain on hardware without anisotropic filtering.
+            if(GLContext.getCapabilities().GL_EXT_texture_filter_anisotropic){
+                float maxAniso=glGetFloat(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+                glTexParameterf(GL_TEXTURE_2D,GL_TEXTURE_MAX_ANISOTROPY_EXT,Math.min(16.0f,maxAniso));
+                glTexParameterf(GL_TEXTURE_2D,GL_TEXTURE_LOD_BIAS,-.5f);
+            }
         }
         glPushMatrix();glRotated(rotation,0,0,1);
         glColor4d(light,light,light,1);
@@ -399,12 +409,6 @@ public final class EdenRenderer {
                     double a=i*2.4+.025*sin(t*.07+i),r=3+i%17*.47,h=1.2+(i*5.17+t*(dark?.086:.033))%24;
                     color(light,1,.62);
                     ring(cos(a)*r,h,sin(a)*r,.05+.034*(i%4),.03,8);
-                }
-                if(load>0)for(int i=0;i<8;i++){
-                    double a=(i+.5)*PI/4,u=cos(a),v=sin(a),h=14.5;
-                    double r=10.6+.65*sin(i+t*(dark?.23:.045));
-                    tube(u*12,h,v*12,u*r,h,v*r,.46,.32,0xaaa59d);
-                    tube(u*r,h,v*r,u*(r-.7),h,v*(r-.7),.31,.07,light);
                 }
                 glEnd();
                 glRotated(90,1,0,0);glBegin(GL_QUADS);

@@ -16,6 +16,22 @@ final class EdenScreen extends IndustryScreen {
         if(t.failedSlots!=0)return "异常增殖";
         return t.activeSlots!=0?"运行中":status(t.status);
     }
+    @Override int view(){return page==3?3+focus:page;}
+    @Override void snapshot(){
+        key(m.formed);key(m.on);key(m.feedback>System.currentTimeMillis());
+        key(m.issue);key(m.issues);key(m.px);key(m.py);key(m.pz);
+        key(m.stage);key(m.goal);key(m.seconds);key(m.capacity);key(m.count);key(m.target);
+        key(t.activeSlots);key(t.failedSlots);key(t.status);key(t.growth);
+        for(int i=0;i<4;i++){
+            key(t.modules.func_70301_a(i)!=null);key(m.states[i]);key(m.detail[6*i]);key(m.detail[6*i+1]);
+        }
+        if(page==0){key(m.lanes);key(m.watts);key(t.docks);}
+        if(page==1)for(int age:m.ages)key(age);
+        if(page==3){
+            int i=focus*6,total=m.detail[i+3];
+            key(m.detail[i+4]);key(m.detail[i+5]);key(total==0?-1:100*m.detail[i+2]/total);
+        }
+    }
     @Override void content(){
         boolean checked=m.feedback>System.currentTimeMillis();
         header(mode==0?"EDEN":"PARADISE LOST","「伊甸园」-「失乐园」",m.formed,checked,1);

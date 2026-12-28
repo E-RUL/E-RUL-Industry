@@ -18,9 +18,7 @@ abstract class IndustryScreen extends GuiContainer {
     static final int W=316;
     static final String[] STAGE={"萌芽期","生长期","成熟期","完全体"};
     static final String[] POSITION={"1 号","2 号","3 号","4 号"};
-    static final String[] INFO={"等待检查","等待母本","等待模块接入","稳定剂不足","成长阶段不足","供电不足",
-        "等待投料","输出空间不足","生产中","异常增殖","检查主体结构","检查模块仓室","需要 UEV 能源仓","抑制信号偏离","失控冷却","已关机"};
-    static String status(int i){return i<0?"空机位":i<INFO.length?INFO[i]:"待机";}
+    static String status(int i){return EdenTile.statusText(i);}
     static String num(long n){return String.format(Locale.US,"%,d",n);}
     static String pct(double n){return String.format(Locale.ROOT,"%.2f%%",n);}
     static final Font FONT=font();
@@ -29,7 +27,13 @@ abstract class IndustryScreen extends GuiContainer {
         if(f.isFile())try{return Font.createFont(Font.TRUETYPE_FONT,f);}catch(Exception ignored){}
         return new Font(Font.SANS_SERIF,Font.PLAIN,12);
     }
-    private static final PanelTexture MAIN=new PanelTexture(),ART=new PanelTexture(),CREST=new PanelTexture();
+    private static final PanelMotion MOTION=new PanelMotion();
+    private final StringBuilder state=new StringBuilder(320);
+    private final ArrayList<Rectangle> hints=new ArrayList<>();
+    private final ArrayList<String> messages=new ArrayList<>();
+    private int scale;
+    private double progress;
+    private long paints; // Static atlas uploads, sampled by the isolated client probe.
     private final ArrayList<Runnable> clicks=new ArrayList<>(),icons=new ArrayList<>();
     private final ArrayList<Rectangle> regions=new ArrayList<>();
     private final Container menu;
@@ -37,9 +41,7 @@ abstract class IndustryScreen extends GuiContainer {
     int H,I,B,D,page,mx,my,mode,stage,heroKind=-1;
     Color paper,face,ink,soft,gold,edge,red,tint;
     Graphics2D g;
-    private int revision,hot=-1,last=-1;
-    private long change,frame;
-    private String tip;
+    private int revision;
     private ItemStack hover;
     IndustryScreen(Container m,int first){super(m);menu=m;start=first;field_146999_f=W;}
     boolean compact(){return false;}
@@ -51,13 +53,15 @@ abstract class IndustryScreen extends GuiContainer {
             net.minecraft.inventory.Slot s=menu.func_75139_a(start+i);
             s.field_75223_e=14+i%9*18;s.field_75221_f=I+i/9*18+(i>=27?4:0);
         }
+        scale=Math.max(2,Math.min(4,new ScaledResolution(field_146297_k,field_146297_k.field_71443_c,
+            field_146297_k.field_71440_d).func_78325_e()));
         layout();revision++;
     }
     void slot(int index,int x,int y){
         menu.func_75139_a(index).field_75223_e=x;menu.func_75139_a(index).field_75221_f=y;
     }
     void layout(){}
-    void go(int p){if(page!=p)change=System.currentTimeMillis();page=p;layout();revision++;}
+    void go(int p){page=p;layout();revision++;}
     void send(int id){field_146297_k.field_71442_b.func_78756_a(menu.field_75152_c,id);revision++;}
     boolean over(int x,int y,int w,int h){return mx>=x && mx<x+w && my>=y && my<y+h;}
     void action(int x,int y,int w,int h,Runnable r){regions.add(new Rectangle(x,y,w,h));clicks.add(r);}
@@ -74,10 +78,7 @@ abstract class IndustryScreen extends GuiContainer {
         return new Color(a.getRed()+Math.round((b.getRed()-a.getRed())*f),a.getGreen()+Math.round((b.getGreen()-a.getGreen())*f),
             a.getBlue()+Math.round((b.getBlue()-a.getBlue())*f));
     }
-    private long transition;
-    private double from,to;
-    private double shade(long now){return from+(to-from)*Math.min(1,(now-transition)/900d);}
-    Color tone(int light,int dark,int ritual){return mode==2?new Color(ritual):mix(new Color(light),new Color(dark),(float)shade(frame));}
+    Color tone(int light,int dark,int ritual){return new Color(mode==2?ritual:mode==1?dark:light);}
     void palette(){
         paper=tone(0xfbfaf6,0x170e15,0x161416);face=tone(0xf6f4ec,0x28121b,0x251e1a);
         ink=tone(0x172431,0xffebcf,0xffefd4);soft=tone(0x596371,0xd3a8a5,0xcab797);
@@ -86,9 +87,8 @@ abstract class IndustryScreen extends GuiContainer {
     }
     void fill(Color c,int x,int y,int w,int h){g.setColor(c);g.fillRect(x,y,w,h);}
     void card(int x,int y,int w,int h,Color c,Color line){
+        if(c==face && mode!=2)c=new Color(c.getRed(),c.getGreen(),c.getBlue(),224);
         fill(c,x,y,w,h);g.setColor(line);g.setStroke(new BasicStroke(.52f));g.drawRect(x,y,w,h);
-        if(w>=110 && h>=18 && y>=B && mode!=2)
-            Sigil.ground(g,x,y,w,h,mode,tint,(frame%120000)*Math.PI/6000);
     }
     void label(String s,int x,int y,int w,double size,Color color,int align){
         if(s==null||s.isEmpty())return;
@@ -129,14 +129,13 @@ abstract class IndustryScreen extends GuiContainer {
         fill(edge,11,29,294,1);fill(tint,11,29,29,1);
     }
     void hero(String title,String subtitle,double progress,int kind,int growth){
-        heroKind=kind;stage=growth;
+        heroKind=kind;stage=growth;this.progress=progress;
         card(11,34,294,B-38,face,edge);
         int gap=(B-65)/3;
         label(title,18,41+gap,178,10.8,ink,0);
         text(subtitle,18,B-13-gap,178,gold);
-        for(int i=0;i<35;i++)fill(i<35*progress?tint:mix(face,edge,.6f),18+5*i,B-8,4,2);
     }
-    void tooltip(String s,int x,int y,int w,int h){if(over(x,y,w,h))tip=s;}
+    void tooltip(String s,int x,int y,int w,int h){hints.add(new Rectangle(x,y,w,h));messages.add(s);}
     void icon(ItemStack s,int x,int y){
         if(s==null)return;
         icons.add(()->{
@@ -150,20 +149,25 @@ abstract class IndustryScreen extends GuiContainer {
         hover=null;
         super.func_73863_a(x,y,dt);
         if(hover!=null)func_146285_a(hover,x,y);
-        else if(tip!=null)func_146283_a(java.util.Arrays.asList(tip.split("\n")),x,y);
+        else for(int j=hints.size()-1;j>=0;j--)if(hints.get(j).contains(mx,my)){
+            func_146283_a(java.util.Arrays.asList(messages.get(j).split("\n")),x,y);break;
+        }
     }
     abstract int theme();
     abstract void content();
+    abstract void snapshot();
+    // The cache key excludes animation time and raw progress ticks.
+    final void key(long value){state.append('/').append(value);}
+    final void key(boolean value){key(value?1:0);}
+    final void key(String value){state.append('/').append(value.length()).append(':').append(value);}
+    int view(){return page;}
+    double meter(){return progress;}
+    boolean meterVisible(){return true;}
     private void paint(Graphics2D gg){
-        g=gg;prepare(g);palette();tip=null;heroKind=-1;icons.clear();regions.clear();clicks.clear();
+        paints++;g=gg;prepare(g);palette();hints.clear();messages.clear();heroKind=-1;icons.clear();regions.clear();clicks.clear();
         int[] x={0,8,W-16,W-12,W-1,W-1,W-9,14,10,0};
         int[] y={8,0,0,4,4,H-9,H-1,H-1,H-5,H-5};
-        g.setColor(paper);g.fillPolygon(x,y,x.length);g.setStroke(new BasicStroke(1));g.setColor(tint);g.drawPolygon(x,y,x.length);
-        if(mode!=2){
-            double t=(frame%120000)*Math.PI/6000;
-            Sigil.ground(g,181,I-2,125,78,mode,tint,t);
-            if(D>0)Sigil.ground(g,11,B,294,D,mode,tint,-t);
-        }
+        g.setStroke(new BasicStroke(1));g.setColor(tint);g.drawPolygon(x,y,x.length);
         fill(edge,11,I-5,294,1);fill(tint,11,I-5,20,1);
         for(int i=0;i<36;i++)card(13+i%9*18,I-1+i/9*18+(i>=27?4:0),18,18,mix(face,edge,.18f),edge);
         content();
@@ -174,40 +178,25 @@ abstract class IndustryScreen extends GuiContainer {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
     }
-    private static IndustryScreen owner;
     @Override protected void func_146976_a(float partial,int x,int y){
         mx=x-field_147003_i;my=y-field_147009_r;
-        long now=System.currentTimeMillis();
         mode=theme();
-        if(owner!=this){owner=this;to=from=mode==1?1:0;last=-1;}
-        if((mode==1?1:0)!=to){from=shade(now);to=mode==1?1:0;transition=now;}
-        int scale=Math.max(2,Math.min(4,new ScaledResolution(field_146297_k,field_146297_k.field_71443_c,field_146297_k.field_71440_d).func_78325_e()));
-        int h=hit();
-        if(h!=hot||revision!=last||now-frame>=(now-transition<900?50:125)){
-            hot=h;last=revision;frame=now;
-        }
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT|GL11.GL_CURRENT_BIT|GL11.GL_COLOR_BUFFER_BIT);
+        state.setLength(0);
+        key(mode);key(view());key(revision);key(hit());
+        snapshot();
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT|GL11.GL_CURRENT_BIT|GL11.GL_COLOR_BUFFER_BIT|
+            GL11.GL_TEXTURE_BIT|GL11.GL_DEPTH_BUFFER_BIT|GL11.GL_SCISSOR_BIT|GL11.GL_LIGHTING_BIT);
         GL11.glPushMatrix();
         try{
             GL11.glTranslated(field_147003_i,field_147009_r,0);
             GL11.glDisable(GL11.GL_LIGHTING);GL11.glDisable(GL11.GL_DEPTH_TEST);
-            MAIN.draw(frame+"/"+System.identityHashCode(this)+"/"+revision,0,0,W,H,scale,this::paint);
-            final long tick=now/33;
-            final double phase=(tick%36000000)*Math.PI/600;
-            CREST.draw(tick+"/"+mode,163,3,38,24,scale,a->{
-                prepare(a);Sigil.crest(a,mode,tint,phase);
-            });
-            if(heroKind>=0){
-                ART.draw(tick+"/"+mode+"/"+heroKind+"/"+stage,199,35,105,B-40,scale,a->{
-                    prepare(a);Sigil.paint(a,105,B-40,heroKind,mode,stage,phase,face);
-                });
-            }
-            for(Runnable i:icons)i.run();
-            if(now-change<170){
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
-                func_73734_a(10,32,306,I-6,((int)((170-now+change)*.85)<<24)|(paper.getRGB()&0xffffff));
-            }
-        }finally{GL11.glPopMatrix();GL11.glPopAttrib();GL11.glColor4f(1,1,1,1);}
+            GL11.glDisable(GL11.GL_ALPHA_TEST);GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glShadeModel(GL11.GL_SMOOTH);GL11.glDepthMask(false);
+            MOTION.draw(this,state,scale,this::paint);
+            GL11.glDepthMask(true);GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glColor4f(1,1,1,1);
+            for(Runnable icon:icons)icon.run();
+        }finally{GL11.glPopMatrix();GL11.glPopAttrib();}
     }
-    @Override public void func_146281_b(){if(owner==this)owner=null;super.func_146281_b();}
+    @Override public void func_146281_b(){MOTION.close(this);super.func_146281_b();}
 }

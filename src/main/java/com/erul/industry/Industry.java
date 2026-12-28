@@ -16,8 +16,8 @@ import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 
-@Mod(modid = Industry.ID, name = "厄瑞工业", version = Version.VALUE, acceptedMinecraftVersions = "[1.7.10]",
-    dependencies = "required-after:gregtech;required-after:AWWayofTime;required-after:Thaumcraft;after:NotEnoughItems;after:erulfixcore@[2.9.89,);required-after:tenkeitech;required-after:appliedenergistics2")
+@Mod(modid = Industry.ID, name = "E-RUL Industry", version = Version.VALUE, acceptedMinecraftVersions = "[1.7.10]",
+    dependencies = "required-after:gregtech;required-after:dreamcraft;required-after:AWWayofTime;required-after:Thaumcraft;after:NotEnoughItems;after:erulfixcore@[2.9.89,);required-after:tenkeitech;required-after:appliedenergistics2")
 public final class Industry {
     @Mod.Instance("erulindustry") public static Industry instance;
     public static final String ID = "erulindustry";
@@ -61,7 +61,22 @@ public final class Industry {
         LIVING_BED("living_bed"),
         RITUAL_CONDUIT("ritual_conduit"),
         GROWTH_MODULE("growth_module"),
-        BRANCH_MODULE("branch_module");
+        BRANCH_MODULE("branch_module"),
+        BLOODSTEEL_CIRCUIT_UEV("bloodsteel_circuit_uev"),
+        BLOODSTEEL_CIRCUIT_UIV("bloodsteel_circuit_uiv"),
+        BLOODSTEEL_CIRCUIT_UMV("bloodsteel_circuit_umv"),
+        BLOODSTEEL_CIRCUIT_UXV("bloodsteel_circuit_uxv"),
+        BLOODSTEEL_CIRCUIT_MAX("bloodsteel_circuit_max"),
+        ANCHOR_CORE("anchor_core"),
+        HES_INGOT("hes_ingot"),
+        AUS_INGOT("aus_ingot"),
+        HES_PLASMA("hes_plasma"),
+        AUS_PLASMA("aus_plasma"),
+        DOSIMETER("dosimeter"),
+        YAZI_COVER("yazi_cover"),
+        WILDFIRE_EGG("wildfire_egg"),
+        WILDFIRE_SHARD("wildfire_shard"),
+        WILDFIRE_DUST("wildfire_dust");
 
         public final String key;
         private Item item;
@@ -76,22 +91,40 @@ public final class Industry {
     };
     public static final Fluid SERUM = new Fluid(ID + ".primal_serum");
     public static final Fluid STABILIZER = new Fluid(ID + ".stabilizer");
+    public static final Fluid BOUND_YAZI = new Fluid(ID + ".bound_yazi");
+    static final Fluid[] WILDFIRE = {
+        new Fluid(ID + ".wildfire_crude"),
+        new Fluid(ID + ".wildfire_refined"),
+        new Fluid(ID + ".wildfire_fuel"),
+        new Fluid(ID + ".wildfire_low").setGaseous(true).setLuminosity(11),
+        new Fluid(ID + ".wildfire_high").setGaseous(true).setLuminosity(13),
+        new Fluid(ID + ".wildfire_full").setGaseous(true).setLuminosity(15),
+        new Fluid(ID + ".wildfire_assimilated_crude"),
+        new Fluid(ID + ".wildfire_assimilated_refined"),
+        new Fluid(ID + ".wildfire_assimilated_fuel")
+    };
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         for (Part part : Part.values()) {
-            part.item = new MaterialItem(part.key);
+            part.item = part == Part.DOSIMETER ? new Dosimeter() : new MaterialItem(part);
             GameRegistry.registerItem(part.item, part.key);
         }
+        NeuralCircuits.registerOres();
+        SubspaceMetals.register();
         registerFluid(SERUM);
         registerFluid(STABILIZER);
+        registerFluid(BOUND_YAZI);
+        for (Fluid fluid : WILDFIRE) registerFluid(fluid);
         Ritual.configure(event.getSuggestedConfigurationFile());
         MatrixBlocks.register();
         com.erul.industry.nac.NacModule.register();
+        SubspaceBlocks.register();
+        MagnetBlocks.register();
         configDirectory = event.getModConfigurationDirectory();
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new MatrixMenu.Handler());
         if (event.getSide().isClient()) ClientTextures.register();
-        event.getModLog().info("E-RUL Industry registered {} items and 2 fluids", Part.values().length);
+        event.getModLog().info("E-RUL Industry registered {} items and 14 fluids", Part.values().length);
     }
 
     @Mod.EventHandler
@@ -101,27 +134,57 @@ public final class Industry {
             com.erul.industry.nac.NacTooltip.register();
             com.erul.industry.nac.DispatchNei.init();
         }
+        com.erul.industry.nac.DispatchMachine.register();
         MatrixBlocks.registerMachine();
         EdenTile.register();
+        PulseTile.register();
+        StabilizerTile.register();
+        SubspacePlant.register();
+        MagnetGenerator.register();
+        UVController.register();
+        SpatialPipe.register();
+        VoidHatch.register();
+        YaziCover.register();
     }
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
         BloodsteelRecipes.register();
         EdenRecipes.register();
-        if (event.getSide().isClient()) ClientTextures.registerMatrix();
+        NeuralCircuits.recipes();
+        UivComponents.register();
+        SubspaceRecipes.register();
+        SubspaceMetals.recipes();
+        ParticleRecipes.register();
+        WildfireRecipes.register();
+        MagnetFuel.register();
+        if (event.getSide().isClient()) {
+            ClientTextures.registerMatrix();
+            codechicken.nei.api.API.hideItem(Part.HES_INGOT.stack());
+            codechicken.nei.api.API.hideItem(Part.AUS_INGOT.stack());
+            codechicken.nei.api.API.hideItem(Part.HES_PLASMA.stack());
+            codechicken.nei.api.API.hideItem(Part.AUS_PLASMA.stack());
+        }
     }
 
     @Mod.EventHandler
     public void loadComplete(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {
+        NeuralCircuits.guard();
         com.erul.industry.nac.DispatchTile.loadPlans();
         if (event.getSide().isClient()) com.erul.industry.nac.DispatchNei.publish();
         MatrixBlocks.registerTexture();
+        PulseTile.texture();
+        MagnetBlocks.texture();
         BloodsteelRecipes.findDiscoveryRecipes();
+        SubspaceMetals.alignSprings();
+        WildfireRecipes.publishInfusion();
+        ParticleRecipes.alignCycles();
         cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(this);
     }
     @Mod.EventHandler
     public void serverStarted(cpw.mods.fml.common.event.FMLServerStartedEvent event) {
+        NeuralCircuits.guard();
         BloodsteelRecipes.findDiscoveryRecipes();
+        ParticleRecipes.alignCycles();
     }
 
     // The pack's recipe editor reapplies its blanket BioLab setting on live reload.
@@ -143,19 +206,31 @@ public final class Industry {
     }
 
     private static final class MaterialItem extends Item {
-        private final boolean culture;
+        private final Part part;
 
-        MaterialItem(String key) {
-            culture = Part.ORIGIN_DISH.key.equals(key);
-            func_77655_b(ID + "." + key);
-            // BartWorks uses one resource-pack sprite with a culture-specific tint.
-            func_111206_d(culture ? "bartworks:petriDish" : ID + ":" + key);
-            func_77637_a(TAB);
+        MaterialItem(Part part) {
+            this.part = part;
+            func_77655_b(ID + "." + part.key);
+            switch (part) {
+                case ORIGIN_DISH: func_111206_d("bartworks:petriDish"); break;
+                case HES_PLASMA: func_111206_d("gregtech:materialicons/SHINY/cell"); break;
+                case AUS_PLASMA: func_111206_d("gregtech:materialicons/METALLIC/cell"); break;
+                case HES_INGOT: func_111206_d("gregtech:materialicons/SHINY/ingot"); break;
+                case AUS_INGOT: func_111206_d("gregtech:materialicons/METALLIC/ingot"); break;
+                default: func_111206_d(ID + ":" + part.key);
+            }
+            if (part != Part.HES_PLASMA && part != Part.AUS_PLASMA
+                    && part != Part.HES_INGOT && part != Part.AUS_INGOT) func_77637_a(TAB);
         }
 
         @Override @SideOnly(Side.CLIENT)
         public int func_82790_a(ItemStack stack, int pass) {
-            return culture ? 0xFFE16668 : super.func_82790_a(stack, pass);
+            switch (part) {
+                case ORIGIN_DISH: return 0xFFE16668;
+                case HES_PLASMA: case HES_INGOT: return 0xFF82E1FF;
+                case AUS_PLASMA: case AUS_INGOT: return 0xFFFFAC64;
+                default: return super.func_82790_a(stack, pass);
+            }
         }
 
         @Override @SideOnly(Side.CLIENT) @SuppressWarnings({"rawtypes", "unchecked"})

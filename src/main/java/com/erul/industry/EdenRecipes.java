@@ -29,6 +29,7 @@ final class EdenRecipes {
         .maxIO(3,1,3,0).minInputs(2,2).useSpecialSlot().build();
     static final RecipeMap<?> BRANCH=RecipeMapBuilder.of("erulindustry.recipe.eden_branch")
         .maxIO(5,1,1,0).minInputs(3,0).build();
+    static final int BASE_MB = 36;
     static GTRecipe normal,boost;
     static final GTRecipe[] branches=new GTRecipe[6];
 
@@ -65,7 +66,7 @@ final class EdenRecipes {
             new ItemStack(ModItems.weakBloodOrb),new ItemStack[]{RAW_BLOODSTEEL_MATRIX.stack(),balance,mana,slate,star,
                 Field_Generator_UEV.get(1),balance.func_77946_l(),mana.func_77946_l(),slate.func_77946_l(),star.func_77946_l()});
         add(multiblockChemicalReactorRecipes,recipe(stack(AWAKENED_STEM_CELL,16),Infinity.getDust(8))
-            .fluidInputs(MoltenProtoHalkoniteBase.getFluid(1152),serum(1000))
+            .fluidInputs(MoltenProtoHalkoniteBase.getFluid(4 * BASE_MB),serum(1000))
             .itemOutputs(RAW_BLOODSTEEL_MATRIX.stack()),400);
         assemble(BLOODSTEEL_CLUSTER.stack(),BLOODSTEEL_MATRIX.stack(),Circuit_Board_Bio.get(1));
         add(multiblockChemicalReactorRecipes,recipe(PlasmaMembrane.get(2),MysteriousCrystal.getDust(1))
@@ -81,10 +82,10 @@ final class EdenRecipes {
         assemble(EdenTile.controller.func_77946_l(),Hull_UIV.get(1),Field_Generator_UEV.get(2),Circuit_Bioprocessor.get(4),
             Circuit_Board_Bio.get(4),new ItemStack(MatrixBlocks.FRAME,16),Sensor_UEV.get(4));
         normal=add(GROW,recipe(AWAKENED_STEM_CELL.stack(),MysteriousCrystal.getDust(1))
-            .special(BLOODSTEEL_CLUSTER.stack()).fluidInputs(serum(250),MoltenProtoHalkoniteBase.getFluid(288))
+            .special(BLOODSTEEL_CLUSTER.stack()).fluidInputs(serum(250),MoltenProtoHalkoniteBase.getFluid(BASE_MB))
             .itemOutputs(stack(BLOODSTEEL_CLUSTER,2)),20*Ritual.seconds[3]);
         boost=add(GROW,recipe(stack(AWAKENED_STEM_CELL,4),MysteriousCrystal.getDust(4),RAMPANT_STEM_CELL.stack())
-            .special(BLOODSTEEL_CLUSTER.stack()).fluidInputs(serum(1000),MoltenProtoHalkoniteBase.getFluid(1152),stabilizer(250))
+            .special(BLOODSTEEL_CLUSTER.stack()).fluidInputs(serum(1000),MoltenProtoHalkoniteBase.getFluid(4 * BASE_MB),stabilizer(250))
             .itemOutputs(stack(BLOODSTEEL_CLUSTER,8+Ritual.bonus)).ignoreCollision(),20*Ritual.seconds[3]);
         normal.setNeiDesc("完全体基准，未完全体前产量减半");
         boost.setNeiDesc("完全体基准，稳定剂为一档示例","稳定剂按投料比例每批扣一次，与并行无关");

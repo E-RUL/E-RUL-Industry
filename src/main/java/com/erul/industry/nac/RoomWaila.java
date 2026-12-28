@@ -18,13 +18,19 @@ public final class RoomWaila implements IWailaDataProvider {
     public NBTTagCompound getNBTData(EntityPlayerMP p,TileEntity t,NBTTagCompound n,World w,int x,int y,int z) { return n; }
     public List<String> getWailaBody(ItemStack s,List<String> lines,IWailaDataAccessor a,IWailaConfigHandler c) {
         TileEntity t=a.getTileEntity();
-        if(t instanceof DispatchTile) {
-            int f=((DispatchTile)t).display;
-            lines.add("控制室  "+((f&8)!=0?"§a已成型":(f&7)!=0?"§e等待 NAC 成型":"§7未成型"));
-            if((f&DispatchTile.DRAINING)!=0) lines.add("分配器  §e暂停中");
-            else if((f&8)!=0) lines.add("分配器  "+((f&DispatchTile.FAULT)!=0?"§c运行异常":
-                (f&DispatchTile.ACTIVE)!=0?"§b加工中":(f&16)!=0?"§a已启用":"§7待机"));
-        }
+        describe(DispatchMachine.resolve(t),lines);
         return lines;
+    }
+    static void describe(DispatchTile t,List<String> lines){
+        if(t!=null){
+            int f=((DispatchTile)t).display;
+            String status;
+            if ((f & 8) == 0) status = (f & 7) != 0 ? "等待 NAC 成型" : "控制室未成型";
+            else if ((f & DispatchTile.DRAINING) != 0) status = "暂停中";
+            else if ((f & DispatchTile.FAULT) != 0) status = "§c运行异常";
+            else if ((f & DispatchTile.ACTIVE) != 0) status = "§b加工中";
+            else status = (f & 16) != 0 ? "已启用" : "待机";
+            lines.add("分配器  " + status);
+        }
     }
 }

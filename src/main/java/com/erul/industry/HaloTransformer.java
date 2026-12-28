@@ -13,6 +13,7 @@ import org.objectweb.asm.tree.*;
 public final class HaloTransformer implements IClassTransformer {
     private static final String PLAYER="Lnet/minecraft/entity/player/EntityPlayer;";
     private static final String LIVING="Lnet/minecraft/entity/EntityLivingBase;";
+    private static final String ENTITY="Lnet/minecraft/entity/Entity;";
     private static final String INV="Lnet/minecraft/entity/player/InventoryPlayer;";
     private static final String STACK="Lnet/minecraft/item/ItemStack;";
     private static final String GT_OVERLAY="gregtech.client.BlockOverlayRenderer";
@@ -112,8 +113,13 @@ public final class HaloTransformer implements IClassTransformer {
         return false;
     }
 
+    private static boolean wandProtection(String type) {
+        return type.equals("com.tenkeitech.universalwand.UniversalWandProtectionHandler")
+            || type.equals("com.xyp.gtneverreset.common.wand.UniversalWandProtectionHandler");
+    }
+
     private static boolean matches(String type) {
-        return type.equals(GT_OVERLAY) || type.equals(GT_MACHINE) || type.equals(GT_PIPE)
+        return wandProtection(type) || type.equals(GT_OVERLAY) || type.equals(GT_MACHINE) || type.equals(GT_PIPE)
             || type.equals(UI_SETTINGS)
             || type.equals(GT_CABLE) || type.equals(GT_HANDLER)
             || type.equals("gregtech.api.hazards.HazardProtection")
@@ -128,7 +134,11 @@ public final class HaloTransformer implements IClassTransformer {
     private static InsnList filter(String type,MethodNode method) {
         InsnList code=new InsnList();
         code.add(new VarInsnNode(ALOAD,(method.access & ACC_STATIC)==0 ? 1 : 0));
-        if (type.equals("gregtech.api.hazards.HazardProtection")
+        // Both wand implementations consult this gate for health, death, and their per-tick revive.
+        if (wandProtection(type) && method.name.equals("isProtected") && method.desc.equals("("+ENTITY+")Z")) {
+            code.add(new MethodInsnNode(INVOKESTATIC,"com/erul/industry/ErosionDeath","protection",
+                "(Z"+ENTITY+")Z",false));
+        } else if (type.equals("gregtech.api.hazards.HazardProtection")
                 && method.name.equals("isWearingFullHazmatAgainst")
                 && method.desc.equals("("+LIVING+"Lgregtech/api/hazards/Hazard;)Z")) {
             code.add(new VarInsnNode(ALOAD,1));

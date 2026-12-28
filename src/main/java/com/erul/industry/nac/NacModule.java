@@ -22,15 +22,27 @@ public final class NacModule extends BlockContainer {
     public static void register() {
         block = new NacModule();
         cpw.mods.fml.common.event.FMLInterModComms.sendMessage("Waila","register","com.erul.industry.nac.RoomWaila.register");
-        GameRegistry.registerBlock(block, ID);
+        GameRegistry.registerBlock(block, LegacyItem.class, ID);
         GameRegistry.registerTileEntity(DispatchTile.class, "erulfixcore:" + ID);
     }
 
+    /** Preserve old containers, AE patterns and tagged stacks verbatim. Conversion
+     * is opt-in, in the player's hand. Placed legacy engines keep running. */
+    public static final class LegacyItem extends net.minecraft.item.ItemBlock {
+        public LegacyItem(net.minecraft.block.Block b){super(b);}
+        @Override public ItemStack func_77659_a(ItemStack s,World w,EntityPlayer p){
+            if(!w.field_72995_K && p.func_70093_af() && !s.func_77942_o() && s.func_77960_j()==0){
+                ItemStack next=DispatchMachine.stack();
+                if(s.field_77994_a<=next.func_77976_d()){next.field_77994_a=s.field_77994_a;return next;}
+            }
+            return s;
+        }
+    }
     private NacModule() {
         super(Material.field_151576_e);
         func_149663_c("erulindustry." + ID);
         func_149658_d("erulindustry:" + ID);
-        func_149647_a(com.erul.industry.Industry.TAB);
+        func_149647_a(null);
         func_149711_c(4f);
         func_149715_a(.8f);
         func_149752_b(15f);

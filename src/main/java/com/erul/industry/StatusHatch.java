@@ -30,10 +30,9 @@ public final class StatusHatch extends MTEHatch {
     }
     private StatusHatch(int id){
         super(id,"erulindustry.status_hatch","状态检测仓",10,0,new String[]{
-            "替换伊甸园、生产模块或生命注入矩阵的白金外壳",
-            "正面输出红石，右键读数，螺丝刀切换，潜行反向",
-            "自动模式 · 增殖模块输出下一批抑制需求，其他机器输出运行状态",
-            "可选运行、待料、异常、进度、生命活性或成型信号"});
+            "可换伊甸园、模块、生命矩阵的白金外壳或震爆器面板仓位",
+            "正面输出红石。右键读数，螺丝刀切换模式，潜行逆序切换",
+            "自动模式 · 增殖模块输出下一批抑制需求，其他机器输出运行状态"});
     }
     private StatusHatch(String name,String[] desc,ITexture[][][] textures){super(name,10,0,desc,textures);}
     @Override public StatusHatch newMetaEntity(IGregTechTileEntity b){return new StatusHatch(mName,mDescriptionArray,mTextures);}
@@ -59,13 +58,13 @@ public final class StatusHatch extends MTEHatch {
                 if(b.isServerSide()){
                     h.link=new WeakReference<MTEMultiBlockBase>(controller);
                     h.generation=epoch(controller);
-                    h.updateTexture(MatrixBlocks.textureId);
+                    h.updateTexture(controller instanceof PulseTile?PulseTile.skin:MatrixBlocks.textureId);
                 }
                 return true;
             },MatrixBlocks.textureId,1),normal);
     }
     private static long epoch(MTEMultiBlockBase m){
-        return m instanceof EdenModule?((EdenModule)m).scan:m instanceof EdenTile?((EdenTile)m).scan:((MatrixTile)m).scan;
+        return m instanceof PulseTile?((PulseTile)m).scan:m instanceof EdenModule?((EdenModule)m).scan:m instanceof EdenTile?((EdenTile)m).scan:((MatrixTile)m).scan;
     }
     private MTEMultiBlockBase owner(){
         MTEMultiBlockBase m=link==null?null:link.get();
@@ -94,6 +93,12 @@ public final class StatusHatch extends MTEHatch {
                 bad|=!child.mMachine || child.status==3 || child.status==5 || child.status==7 ||
                      child.status==9 || child.status==13 || child.cooldown>0;
             }
+        }else if(m instanceof PulseTile){
+            PulseTile p=(PulseTile)m;
+            running=p.rate>0||p.phase==PulseTile.SHOT;
+            wait=p.phase==PulseTile.READY||p.phase==PulseTile.MAPPED;
+            bad=p.problem!=0 || p.phase==PulseTile.OPEN && RiftLedger.count(p.ports,RiftLedger.ACTIVE)==0;
+            done=(int)(p.eu*10000/PulseTile.TARGET);dur=10000;
         }else{
             wait=matrix.state==MatrixTile.State.INPUT || matrix.state==MatrixTile.State.ORB;
             bad=matrix.state==MatrixTile.State.LOW || matrix.state==MatrixTile.State.POWER ||

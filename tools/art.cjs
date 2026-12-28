@@ -69,6 +69,7 @@ for(const sprite of src.split('@').slice(1)) {
   for(const c of row)if(!(c in colors)&&(c!=='.'||fluid))throw Error(name+' color '+c);
  }
  const dir=path.join(dest,fluid?'blocks':'items');fs.mkdirSync(dir,{recursive:true});
+ if(name==='yarong_composite')continue; // Approved native 16px PNG supersedes this legacy draft.
  if(name==='primal_serum'){serum(dir,rows);continue;}
  fs.writeFileSync(path.join(dir,name+'.png'),png(64,64,(x,y)=>{
   const hex=colors[rows[y>>2]?.[x>>2]];

@@ -17,14 +17,30 @@ public final class NacTooltip {
     private static String local(String key) { return StatCollector.func_74838_a("erul.guide."+key); }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public void tooltip(ItemTooltipEvent event) {
-        if (event.itemStack.func_77973_b()!=Item.func_150898_a(NacModule.block)) return;
+        net.minecraft.item.ItemStack stack=event.itemStack;
+        Item item=stack.func_77973_b();
+        if(item==null)return;
+        int id=stack.func_77960_j();
+        boolean gt=item==Item.func_150898_a(gregtech.api.GregTechAPI.sBlockMachines);
+        if(gt){
+            gregtech.api.interfaces.metatileentity.IMetaTileEntity[] registry=gregtech.api.GregTechAPI.METATILEENTITIES;
+            if(id<0 || id>=registry.length || registry[id]==null ||
+               !registry[id].getClass().getName().startsWith("com.erul.industry."))return;
+        }else if(!String.valueOf(Item.field_150901_e.func_148750_c(item)).startsWith("erulindustry:"))return;
         List<String> lines=event.toolTip;
-        lines.add("§6◆ §f"+local(NacModule.ID));
-        lines.add("§6▸ §f"+local(NacModule.ID+".help"));
+        for(String line:lines)if(line.contains(SPONSOR))return;
+        if((gt && id==31897)||item==Item.func_150898_a(NacModule.block)){
+            if (net.minecraft.client.gui.GuiScreen.func_146272_n()) {
+                lines.add("§6◆ §f"+local(NacModule.ID));
+                lines.add("§6▸ §f"+local(NacModule.ID+".help"));
+            } else lines.add("自动分配 NAC 生产订单并回收产物。§7 [Shift] 搭建");
+        }
+        if(!gt && item==Item.func_150898_a(NacModule.block))
+            lines.add("§7无标签时潜行对空右键换成分配模块主机");
         lines.add(credit());
     }
 
-    private static final String SPONSOR="「厄-瑞寰宇联结重工复合体」";
+    private static final String SPONSOR="「厄瑞重工」";
     private static String credit() {
         String name=SPONSOR;
         try {

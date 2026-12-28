@@ -67,6 +67,18 @@ final class MatrixScreen extends IndustryScreen {
         button(185,I+53,118,19,s,canBuy()?()->{if(canBuy())send(selected+1);}:null,canBuy());
         button(11,H-22,294,16,"‹    返回生命注入仪式",()->go(0),true);
     }
+    @Override boolean meterVisible(){return page!=1;}
+    @Override double meter(){return t.busy()&&t.total>0?1-(double)t.remaining/t.total:super.meter();}
+    @Override void snapshot(){
+        key(m.formed);key(m.enabled);key(m.checkedUntil>System.currentTimeMillis());
+        key(t.state.ordinal());key(t.busy());key(t.levels[0]);key(t.levels[1]);key(m.risk);
+        if(page==1){
+            key(selected);key(count(inv(),PRIMAL_STEM_CELL));key(count(inv(),MATERIAL[selected]));key(canBuy());
+        }else{
+            key(editing);key(digits);key(t.limit);key(t.count);key(t.stock);key(t.balance);key(t.required);
+            key(m.startLP);key(m.unitLP);key((t.remaining+19)/20);key(t.buses);key(MatrixTile.owner(t.getControllerSlot()));
+        }
+    }
     @Override void content(){
         header(page==1?"RUNE ENGRAVING":"LIFE MATRIX","原初生命赋能矩阵",m.formed,m.checkedUntil>System.currentTimeMillis(),MatrixMenu.CHECK);
         if(t.busy())editing=false;

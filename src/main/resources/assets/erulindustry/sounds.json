@@ -1,0 +1,92 @@
+{
+  "pulse.sweep": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/sweep"
+    ]
+  },
+  "pulse.charge": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/charge"
+    ]
+  },
+  "pulse.collapse": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/collapse"
+    ]
+  },
+  "pulse.impact": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/impact"
+    ]
+  },
+  "pulse.shear0": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/shear0"
+    ]
+  },
+  "pulse.shear1": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/shear1"
+    ]
+  },
+  "pulse.shear2": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/shear2"
+    ]
+  },
+  "pulse.breach": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/breach"
+    ]
+  },
+  "pulse.void": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/void"
+    ]
+  },
+  "pulse.mapped": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/mapped"
+    ]
+  },
+  "pulse.split": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/split"
+    ]
+  },
+  "pulse.peel": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/peel"
+    ]
+  },
+  "pulse.strain": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/strain"
+    ]
+  },
+  "pulse.stress": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/stress"
+    ]
+  },
+  "pulse.shatter": {
+    "category": "block",
+    "sounds": [
+      "erulindustry:pulse/shatter"
+    ]
+  }
+}

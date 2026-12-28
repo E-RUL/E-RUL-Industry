@@ -35,11 +35,21 @@ assets = res/'assets/erulindustry'
 items = re.findall(r'^        [A-Z_]+\("([a-z_]+)"\)', (java/'com/erul/industry/Industry.java').read_text('utf8'), re.M)
 faces = ['growth_front','branch_front','eden_front','matrix_frame','matrix_front','matrix_top'] + [f'matrix_frame_{i}' for i in range(1,16)]
 faces += ['nac_dispatch'+suffix for suffix in ('','_side','_top','_rear','_base')]
-fluids = ['primal_serum', 'stabilizer']
+faces += [name+'_front'+suffix for name in 'pulse stabilizer dish reactor siphon mobius resonator inducer magnet'.split()
+          for suffix in ('', '_active')]
+faces += ['magnet_'+str(i) for i in range(12)]
+wildfire = 'wildfire_crude wildfire_refined wildfire_fuel wildfire_low wildfire_high wildfire_full wildfire_assimilated_crude wildfire_assimilated_refined wildfire_assimilated_fuel'.split()
+fluid_sprites = ['primal_serum', 'stabilizer', 'bound_yazi', 'hes_plasma', 'aus_plasma'] + wildfire
+fluids = ['primal_serum', 'stabilizer', 'bound_yazi', 'plasma.hes', 'plasma.aus'] + wildfire
 if not items or len(items)!=len(set(items)):
     raise ValueError('No catalog or duplicate keys')
-# The culture uses the installed GTNH BartWorks texture, including pack overrides.
-sprites = [name for name in items if name != 'origin_dish']
+# Use the installed GTNH sprites, including resource pack overrides.
+external = {'origin_dish': 'bartworks/textures/items/petriDish.png',
+            'hes_plasma': 'gregtech/textures/items/materialicons/SHINY/cell.png',
+            'aus_plasma': 'gregtech/textures/items/materialicons/METALLIC/cell.png',
+            'hes_ingot': 'gregtech/textures/items/materialicons/SHINY/ingot.png',
+            'aus_ingot': 'gregtech/textures/items/materialicons/METALLIC/ingot.png'}
+sprites = [name for name in items if name not in external]
 gt = next(mods.glob('gregtech-*.jar'))
 classpath += [gt, next(mods.glob('BloodMagic-*.jar')), next(mods.glob('NotEnoughItems-*.jar'))]
 # Neither a previous Industry build nor FixCore should mask missing source dependencies.
@@ -47,8 +57,40 @@ classpath += [p for p in sorted(mods.glob('*.jar'))
               if not p.name.startswith(('E-RUL-FixCore-', 'E-RUL-Industry-', 'local-'))]
 classpath += sorted(libraries.rglob('*.jar'))
 with zipfile.ZipFile(gt) as gtjar:
-    gtjar.getinfo('assets/bartworks/textures/items/petriDish.png')
-for directory, keys in [('items', sprites), ('blocks', fluids)]:
+    for sprite in external.values():
+        gtjar.getinfo('assets/'+sprite)
+# Keep the native block-atlas variants in sync with SubspaceBlocks.
+catalog = (java/'com/erul/industry/SubspaceBlocks.java').read_text('utf8')
+layouts = dict(re.findall(r'\(\d+, "([a-z_]+)", Layout\.(\w+)\)', catalog))
+bits = dict(SINGLE=0, VERTICAL=5, HORIZONTAL=10, PATH=15, PLANE=255)
+animated = {'bloodsteel_feedback_array':100, 'spatial_oscillation_coil':64, 'spatial_containment_unit':80}
+tiles = assets/'textures/blocks/subspace'
+expected_tiles = set()
+for key, layout in layouts.items():
+    for mask in range(bits[layout]+1):
+        if mask & ~bits[layout] or any(mask & (16<<i) and mask & pair != pair
+                                      for i,pair in enumerate([3,6,12,9])):
+            continue
+        tile = tiles/(key + (f'_{mask}' if mask else '') + '.png')
+        expected_tiles.add(tile)
+        w,h,depth,mode = struct.unpack('>IIBB',tile.read_bytes()[16:26])
+        if (w,depth,mode) != (16,8,6) or not h or h%16:
+            raise ValueError(f'Invalid native tile: {tile}')
+        if key in animated:
+            meta = tile.with_suffix('.png.mcmeta')
+            expected_tiles.add(meta)
+            a = json.loads(meta.read_text('utf8'))['animation']
+            order = [f if type(f) is int else f['index'] for f in a['frames']]
+            times = [a['frametime'] if type(f) is int else f.get('time',a['frametime']) for f in a['frames']]
+            if (h == 16 or order != list(range(h//16)) or sum(times) != animated[key]
+                    or any(type(t) is not int or t < 1 for t in times)):
+                raise ValueError(f'Invalid animation: {tile}')
+        elif h != 16:
+            raise ValueError(f'Unexpected animation: {tile}')
+if len(layouts)!=16 or expected_tiles != set(tiles.iterdir()):
+    raise ValueError('Unexpected subspace catalog or files')
+
+for directory, keys in [('items', sprites), ('blocks', fluid_sprites)]:
     actual = {icon.stem for icon in (assets/'textures'/directory).glob('*.png')}
     if directory=='blocks':
         keys = keys + faces
@@ -57,8 +99,9 @@ for directory, keys in [('items', sprites), ('blocks', fluids)]:
 for locale in ['zh_CN', 'en_US']:
     lines = (assets/'lang'/f'{locale}.lang').read_text('utf8').splitlines()
     labels = dict(l.split('=',1) for l in lines if '=' in l)
-    expected = ['itemGroup.erulindustry'] + ['fluid.erulindustry.'+f for f in fluids]
+    expected = ['itemGroup.erulindustry'] + [('fluid.' if f.startswith('plasma.') else 'fluid.erulindustry.')+f for f in fluids]
     expected += [f'item.erulindustry.{i}.{k}' for i in items for k in ['name','tip']]
+    expected += [f'tile.erulindustry.{k}.name' for k in layouts]
     for k in expected:
         if not labels.get(k): raise ValueError(locale+' missing '+k)
 for layer in ('heart','vine','rim','root','bind','crown','chain','oath','altar','orb'):
@@ -87,7 +130,7 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
     argfile=root/'javac.args'
     argfile.write_text('\n'.join('"'+arg+'"' for arg in args),'utf8')
     subprocess.run(['javac','-J-Dfile.encoding=UTF-8','@'+str(argfile)],check=True)
-    for folder, names in [('items',sprites),('blocks',fluids+faces)]:
+    for folder, names in [('items',sprites),('blocks',fluid_sprites+faces)]:
         for key in names:
             icon = assets/'textures'/folder/(key+'.png')
             data = icon.read_bytes()
@@ -96,11 +139,22 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
                     or width & (width-1) or not height or height%width):
                 raise ValueError(f'Expected square power-of-two RGBA frames: {icon}')
             count=height//width
-            if key=='primal_serum':
+            if key in fluid_sprites and key != 'stabilizer':
                 frames=json.loads(icon.with_suffix('.png.mcmeta').read_text('utf8'))['animation']['frames']
                 if (count<2 or [f['index'] for f in frames]!=list(range(count))
                         or any(type(f['time'])!=int or f['time']<1 for f in frames)):
                     raise ValueError('Invalid blink animation')
+            elif key in ('bloodsteel_circuit_uiv', 'bloodsteel_circuit_umv',
+                          'bloodsteel_circuit_uxv', 'bloodsteel_circuit_max'):
+                anim = json.loads(icon.with_suffix('.png.mcmeta').read_text('utf8'))['animation']
+                frames = anim['frames']
+                indices = [f if type(f) is int else f['index'] for f in frames]
+                times = [f.get('time', anim['frametime']) if isinstance(f, dict)
+                         else anim['frametime'] for f in frames]
+                if (width != 16 or count < 2 or not indices or indices[0] != 0
+                        or any(type(i) is not int for i in indices) or set(indices) != set(range(count))
+                        or any(type(t) is not int or t < 1 for t in times)):
+                    raise ValueError(f'Invalid neural circuit animation: {icon}')
             elif count!=1:
                 raise ValueError(f'Unexpected vertical strip: {icon}')
     built = root/jar.name

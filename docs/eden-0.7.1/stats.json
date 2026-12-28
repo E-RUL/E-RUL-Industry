@@ -1,0 +1,122 @@
+{
+  "steady": {
+    "frames": 879,
+    "seconds": 3.995,
+    "fps": 219.77,
+    "medianMs": 4.15,
+    "p95Ms": 6.84,
+    "maxMs": 82.51,
+    "uploads": 0
+  },
+  "quiet": {
+    "frames": 557,
+    "seconds": 2.443,
+    "fps": 227.56,
+    "medianMs": 4.1,
+    "p95Ms": 6.83,
+    "maxMs": 13.89,
+    "uploads": 0
+  },
+  "pages": {
+    "frames": 837,
+    "seconds": 4.495,
+    "fps": 185.98,
+    "medianMs": 4.27,
+    "p95Ms": 8.85,
+    "maxMs": 93.96,
+    "uploads": 10
+  },
+  "bay": {
+    "frames": 519,
+    "seconds": 2.748,
+    "fps": 188.51,
+    "medianMs": 4.53,
+    "p95Ms": 8.43,
+    "maxMs": 108.19,
+    "uploads": 0
+  },
+  "orbit": {
+    "frames": 386,
+    "seconds": 2.247,
+    "fps": 171.37,
+    "medianMs": 5.12,
+    "p95Ms": 8.31,
+    "maxMs": 88.89,
+    "uploads": 0
+  },
+  "branch": {
+    "frames": 181,
+    "seconds": 0.992,
+    "fps": 181.5,
+    "medianMs": 4.34,
+    "p95Ms": 9.33,
+    "maxMs": 102.52,
+    "uploads": 0
+  },
+  "fall": {
+    "frames": 587,
+    "seconds": 3.2,
+    "fps": 183.13,
+    "medianMs": 4.63,
+    "p95Ms": 8.79,
+    "maxMs": 102.88,
+    "uploads": 3
+  },
+  "theme": {
+    "frames": 601,
+    "seconds": 3.744,
+    "fps": 160.27,
+    "medianMs": 4.88,
+    "p95Ms": 10.86,
+    "maxMs": 101.97,
+    "uploads": 8
+  },
+  "gif-calm": {
+    "frames": 74,
+    "timeMs": 2760,
+    "pixels": [
+      327,
+      192
+    ]
+  },
+  "gif-fall": {
+    "frames": 88,
+    "timeMs": 3210,
+    "pixels": [
+      948,
+      834
+    ]
+  },
+  "gif-gold": {
+    "frames": 40,
+    "timeMs": 1490,
+    "pixels": [
+      327,
+      192
+    ]
+  },
+  "gif-orbit": {
+    "frames": 61,
+    "timeMs": 2260,
+    "pixels": [
+      327,
+      192
+    ]
+  },
+  "gif-pages": {
+    "frames": 119,
+    "timeMs": 4520,
+    "pixels": [
+      948,
+      834
+    ]
+  },
+  "gif-theme": {
+    "frames": 96,
+    "timeMs": 3780,
+    "pixels": [
+      948,
+      834
+    ]
+  }
+}

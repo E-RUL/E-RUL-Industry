@@ -77,6 +77,7 @@ public final class HaloCombat {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public void preventDeath(LivingDeathEvent event) {
+        if (com.erul.industry.ErosionDeath.dead(event.entityLiving)) return;
         if (event.entityLiving instanceof EntityPlayer && Halo.active((EntityPlayer) event.entityLiving, PROTECT)) {
             event.setCanceled(true);
             event.entityLiving.func_70606_j(event.entityLiving.func_110138_aP());

@@ -12,7 +12,6 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import cpw.mods.fml.common.network.internal.FMLNetworkHandler;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
@@ -25,9 +24,12 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.ForgeDirection;
 
-public final class MatrixTile extends MTEExtendedPowerMultiBlockBase<MatrixTile> implements ISurvivalConstructable {
+public final class MatrixTile extends IndustryController<MatrixTile> implements ISurvivalConstructable {
     enum State { STRUCTURE, ORB, BIND, INPUT, LOW, RUN, FULL, HOLD, COMPLETE, RAMPANT, POWER, TIER, MISSING_IN, MISSING_OUT, READY, OFF }
     State state=State.STRUCTURE;
+    @Override protected String shortStatus() {
+        return "erul.matrix." + (mMachine && !getBaseMetaTileEntity().isAllowedToWork() ? State.OFF : state).name();
+    }
     int remaining,total,count,limit=16,balance,required,buses,stock;
     final int[] levels=new int[2];
 
@@ -77,12 +79,12 @@ public final class MatrixTile extends MTEExtendedPowerMultiBlockBase<MatrixTile>
     @Override protected MultiblockTooltipBuilder createTooltip(){
         String where=StatCollector.func_74838_a("tile.erulindustry.matrix_frame.name");
         return new MultiblockTooltipBuilder().addMachineType(StatCollector.func_74838_a("erul.matrix.ritual"))
-            .addInfo(StatCollector.func_74838_a("erul.matrix.orb"))
-            .addInfo(StatCollector.func_74838_a("erul.matrix.automation"))
-            .addInfo("可选状态检测仓替换白金外壳，正面输出红石")
-            .beginStructureBlock(47,14,47,true).addController(StatCollector.func_74838_a("erul.matrix.build"))
+            .addInfo("引导灵魂网络中的生命精华，活化原初干细胞。")
+            .beginStructureBlock(47,14,47,true).addController("正面底边中央，朝外")
+            .addStructureInfo(StatCollector.func_74838_a("erul.matrix.orb"))
+            .addStructureInfo("白金外壳可换下列仓室或状态检测仓，检测仓正面输出红石。")
             .addInputBus(where,1).addOutputBus(where,1).addEnergyHatch("UHV+ / "+where,1)
-            .toolTipFinisher("厄瑞工业");
+            .toolTipFinisher();
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity base,ForgeDirection side,
             ForgeDirection face,int color,boolean active,boolean redstone){

@@ -9,7 +9,6 @@ import com.gtnewhorizon.structurelib.structure.ISurvivalBuildEnvironment;
 import cpw.mods.fml.common.network.internal.FMLNetworkHandler;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase;
 import gregtech.api.metatileentity.implementations.MTEHatch;
 import gregtech.api.recipe.check.CheckRecipeResult;
 import gregtech.api.util.MultiblockTooltipBuilder;
@@ -19,10 +18,17 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
-public final class EdenTile extends MTEExtendedPowerMultiBlockBase<EdenTile> implements ISurvivalConstructable, gregtech.common.render.IMTERenderer {
+public final class EdenTile extends IndustryController<EdenTile> implements ISurvivalConstructable, gregtech.common.render.IMTERenderer {
     public static final int ID=31892;
     public static ItemStack controller;
     static final int[] thresholds={0,512,8192,65536};
+    static final String[] INFO={"等待检查","等待母本","等待模块接入","稳定剂不足","成长阶段不足","供电不足",
+        "等待投料","输出空间不足","生产中","异常增殖","检查主体结构","检查模块仓室","需要 UEV 能源仓","抑制信号偏离","失控冷却","已关机"};
+    static String statusText(int i) { return i < 0 ? "空机位" : i < INFO.length ? INFO[i] : "待机"; }
+    @Override protected String shortStatus() {
+        if (!mMachine) return statusText(status >= 10 ? status : 10);
+        return getBaseMetaTileEntity().isAllowedToWork() ? statusText(displayStatus) : "已停机";
+    }
     int docks,work,errors,displayStatus,progressLeft,progressTotal;
     boolean displayDark;
     private long powerTick=-1,spent;
@@ -88,14 +94,15 @@ public final class EdenTile extends MTEExtendedPowerMultiBlockBase<EdenTile> imp
     @Override protected MultiblockTooltipBuilder createTooltip(){
         String where="任意白金矩阵外壳";
         return new MultiblockTooltipBuilder().addMachineType("血钢增殖与分化")
-            .addInfo("母本上限 8192，每存 128 团为每台模块增加 1 并行")
-            .addInfo("沿绿线外退 6 或 12 格，左右各 3 格的橙色标记上放模块")
-            .addInfo("累计增殖 "+thresholds[1]+" / "+thresholds[2]+" / "+thresholds[3]+" 团解锁基础分化、高级分化与全额产出")
-            .addInfo("主控输入总线按目标补母本，右键增殖模块调节投料")
-            .addInfo("可选状态检测仓替换白金外壳，正面输出红石")
+            .addInfo("保存血钢母本，为增殖和分化模块供能。")
             .beginStructureBlock(79,55,79,true).addController("绿线尽头，树心前 19 格、底层上 4 格，面朝走道")
+            .addStructureInfo("沿绿线外退 6 或 12 格，左右各 3 格的橙色标记可装模块。")
+            .addStructureInfo("四个机位可混装，模块正面朝向中间走道。")
+            .addStructureInfo("输入总线按目标补母本，状态检测仓正面输出红石，均可替换白金外壳。")
+            .addStructureInfo("母本上限 8192 团，有母本时每台模块基础 1 并行，每 128 团再加 1。")
+            .addStructureInfo("累计增殖 "+thresholds[1]+" / "+thresholds[2]+" / "+thresholds[3]+" 团解锁基础分化、高级分化与全额产出。")
             .addEnergyHatch("UEV+ / "+where,1)
-            .toolTipFinisher("厄瑞工业");
+            .toolTipFinisher();
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity base,ForgeDirection side,ForgeDirection face,int color,boolean active,boolean redstone){
         return MatrixBlocks.controller(side,face,3);

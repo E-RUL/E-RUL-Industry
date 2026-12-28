@@ -30,18 +30,23 @@ public class IndustryPlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
         names.add("MixinHaloContainerReach");
         names.add("MixinHaloHandHarvest");
         names.add("MixinHaloVirtualHand");
+        names.add("MixinErosionLife");
+        names.add("MixinErosionDeath");
 
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side().isClient()) {
             names.add("MixinNacCasingIcon");
             names.add("MixinHaloVertical");
             names.add("MixinHaloBlockReach");
+            names.add("MixinPulseCamera");
+            names.add("MixinAnomalySky");
+            names.add("MixinAnomalySound");
         }
         return names;
     }
 
     @Override
     public String[] getASMTransformerClass() {
-        return new String[] { "com.erul.industry.HaloTransformer" };
+        return new String[] { "com.erul.industry.HaloTransformer", "com.erul.industry.BeamTransformer" };
     }
 
     @Override

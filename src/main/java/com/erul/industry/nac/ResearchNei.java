@@ -27,7 +27,7 @@ public final class ResearchNei extends RecipeMapFrontend {
     static void init() {
         display=RecipeMapBuilder.of(ID).maxIO(3,1,0,0).minInputs(1,0)
             .frontend(ResearchNei::new).neiRecipeComparator(Comparator.comparingInt(r->r.mSpecialValue))
-            .neiHandlerInfo(b->b.setDisplayStack(new ItemStack(NacModule.block))
+            .neiHandlerInfo(b->b.setDisplayStack(DispatchMachine.stack())
                 .setShowOverlayButton(true).setMaxRecipesPerPage(1)
                 .setWidth(244).setHeight(196).setWindowWidth(278)).build();
     }
@@ -40,7 +40,7 @@ public final class ResearchNei extends RecipeMapFrontend {
             recipe.setNeiDesc(String.format(java.util.Locale.ROOT,"%02d  %s    %,d 科研点",step,n.title,n.price.cost));
             display.addFakeRecipe(false,recipe);
         }
-        API.addRecipeCatalyst(new ItemStack(NacModule.block),ID);
+        API.addRecipeCatalyst(DispatchMachine.stack(),ID);
     }
     @Override public ModularWindow.Builder createNEITemplate(NEITemplateContext context) {
         ModularWindow.Builder window=ModularWindow.builder(SIZE).setBackground((x,y,w,h,t)->{
