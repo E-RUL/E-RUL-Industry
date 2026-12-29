@@ -54,16 +54,23 @@ final class NeuralCircuits {
     static void recipes() {
         for (Part part : PARTS) isolate(part.stack());
         add(0, RECIPE_UEV, stack(BLOODSTEEL_CLUSTER,4), Circuit_Chip_Biocell.get(8),
-            stack(AWAKENED_STEM_CELL,4), wire(ProtoHalkonite));
+            stack(AWAKENED_STEM_CELL,4), wire(ProtoHalkonite), Circuit_Board_Bio.get(2),
+            Circuit_Chip_BioCPU.get(4), Circuit_Parts_TransistorASMD.get(16), Circuit_Chip_Ram.get(16));
         add(1, RECIPE_UIV, stack(BLOODSTEEL_CLUSTER,8), Circuit_Bioprocessor.get(2),
-            PlasmaMembrane.get(4), wire(TranscendentMetal));
+            PlasmaMembrane.get(4), wire(TranscendentMetal), Circuit_Board_Bio_Ultra.get(2),
+            Circuit_Chip_Optical.get(4), Circuit_Parts_CapacitorASMD.get(16), DeepSpace.part(3,OrePrefixes.foil,16));
         add(2, RECIPE_UMV, stack(SPIRIT_VESSEL,2), Circuit_Board_Bio_Ultra.get(4),
-            RAMPANT_STEM_CELL.stack(), GTOreDictUnificator.get("wireFineHypogen",16));
+            RAMPANT_STEM_CELL.stack(), GTOreDictUnificator.get("wireFineHypogen",16), Circuit_Board_Optical.get(2),
+            Circuit_Chip_Optical.get(8), Circuit_Parts_TransistorASMD.get(32), Circuit_Chip_Ram.get(32));
         add(3, RECIPE_UXV, stack(RITUAL_CONDUIT,2), LIVING_BED.stack(),
-            stack(RAMPANT_STEM_CELL,2), Circuit_Chip_BioCPU.get(16), wire(SuperconductorUMVBase));
+            stack(RAMPANT_STEM_CELL,2), Circuit_Chip_BioCPU.get(16), wire(SuperconductorUMVBase),
+            Circuit_Board_Optical.get(4), Circuit_Chip_Optical.get(16), Circuit_Parts_CapacitorASMD.get(32),
+            Circuit_Chip_Ram.get(64), DeepSpace.coupledPlate(2,2));
         add(4, RECIPE_MAX, stack(RITUAL_CONDUIT,4), stack(LIVING_BED,2),
             stack(RAMPANT_STEM_CELL,4), Circuit_Chip_BioCPU.get(32), Circuit_Board_Bio_Ultra.get(16),
-            wire(SuperconductorUMVBase,32));
+            wire(SuperconductorUMVBase,32), Circuit_Board_Optical.get(8), Circuit_Chip_Optical.get(32),
+            Circuit_Parts_TransistorASMD.get(64), Circuit_Parts_CapacitorASMD.get(64),
+            DeepSpace.coupledPlate(4,4), DeepSpace.coupledPlate(5,2));
     }
 
     private static ItemStack wire(Materials material,int n) {

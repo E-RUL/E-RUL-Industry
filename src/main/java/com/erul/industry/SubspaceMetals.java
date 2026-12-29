@@ -28,6 +28,8 @@ final class SubspaceMetals {
     }
 
     static void register() {
+        DeepSpace.register();
+        if (cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()) DeepSpaceClient.register();
         WerkstoffAdderRegistry.addWerkstoffAdder(() -> {
             hes = metal(30571, "Hes", new short[]{130,225,255,0}, TextureSet.SET_SHINY, 236);
             aus = metal(30572, "Aus", new short[]{255,197,72,0}, TextureSet.SET_METALLIC, 288);
@@ -39,7 +41,7 @@ final class SubspaceMetals {
     private static Werkstoff metal(int id, String name, short[] color, TextureSet texture, int mass) {
         if (Werkstoff.werkstoffHashMap.containsKey((short)id)) throw new IllegalStateException("Occupied Werkstoff " + id);
         return new Werkstoff(color, name, name,
-            new Werkstoff.Stats().setMass(mass).setProtons(mass/2).setMeltingPoint(name.equals("Hes") ? 3273 : 2273).setBoilingPoint(12800),
+            new Werkstoff.Stats().setBlastFurnace(true).setMeltingVoltage(30720).setMass(mass).setProtons(mass/2).setMeltingPoint(name.equals("Hes") ? 3273 : 2273).setBoilingPoint(12800),
             Werkstoff.Types.MATERIAL, new Werkstoff.GenerationFeatures().onlyDust().addMetalItems()
                 .addSimpleMetalWorkingItems().addCraftingMetalWorkingItems().addMolten()
                 .addMetalCraftingSolidifierRecipes().addMetaSolidifierRecipes(), id, texture);
@@ -48,11 +50,20 @@ final class SubspaceMetals {
     static void recipes() {
         finish(hes, "Hes", Industry.Part.HES_PLASMA, HES_PLASMA);
         finish(aus, "Aus", Industry.Part.AUS_PLASMA, AUS_PLASMA);
+        DeepSpace.recipes();
     }
 
     static void alignSprings() {
         // A rod contains 72 L. BW generates a one-for-one bender recipe for a 36 L small spring.
         for (Werkstoff metal : new Werkstoff[]{hes, aus}) {
+            java.util.List<GTRecipe> bypass = new java.util.ArrayList<>();
+            for (GTRecipe r : fluidExtractionRecipes.getAllRecipes()) {
+                if (r.mInputs.length != 1) continue;
+                for (OrePrefixes form : new OrePrefixes[]{dust, dustSmall, dustTiny, ingotHot}) {
+                    if (metal.get(form).func_77969_a(r.mInputs[0])) bypass.add(r);
+                }
+            }
+            if (!bypass.isEmpty()) fluidExtractionRecipes.getBackend().removeRecipes(bypass);
             ItemStack rod = metal.get(stick);
             ItemStack small = metal.get(springSmall);
             for (GTRecipe r : benderRecipes.getAllRecipes()) {
@@ -80,8 +91,12 @@ final class SubspaceMetals {
             if (!exists && volume>0) recipe(part).fluidOutputs(metal.getMolten(volume))
                 .duration(100).eut(TierEU.RECIPE_IV).addTo(fluidExtractionRecipes);
         }
-        recipe().circuit(24).fluidInputs(metal.getMolten(144)).fluidOutputs(new FluidStack(plasma,144))
-            .duration(40).eut(TierEU.RECIPE_UIV).addTo(fluidHeaterRecipes);
+        boolean first = metal == hes;
+        FluidStack seed = first ? gregtech.api.enums.Materials.Helium.getPlasma(125)
+            : gregtech.api.enums.Materials.Nickel.getPlasma(144);
+        recipe().fluidInputs(metal.getMolten(1440), seed).fluidOutputs(new FluidStack(plasma,1440))
+            .metadata(gregtech.api.util.GTRecipeConstants.FUSION_THRESHOLD, first ? 480_000_000L : 640_000_000L)
+            .duration(400).eut(131072).addTo(fusionRecipes);
         recipe().fluidInputs(new FluidStack(plasma,144)).fluidOutputs(metal.getMolten(144))
             .duration(40).eut(TierEU.RECIPE_UV).addTo(vacuumFreezerRecipes);
     }

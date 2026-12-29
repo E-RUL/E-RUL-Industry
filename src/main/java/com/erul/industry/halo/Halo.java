@@ -76,6 +76,7 @@ public final class Halo {
     }
 
     public static void register(File configDirectory) {
+        HaloMarker.register();
         try {
             entityData = Entity.class.getMethod("getEntityData");
         } catch (ReflectiveOperationException e) {
@@ -103,6 +104,7 @@ public final class Halo {
     }
 
     public static void stop() {
+        HaloPatternHint.clear();
         HaloMining.clear();
         HaloAcceleration.stop();
         host=null;

@@ -41,7 +41,6 @@ final class MatrixScreen extends IndustryScreen {
         icon(s,155,y);text(s.func_82833_r(),174,y+8,83,ink);
         label(have+" / "+need,257,y+8,43,8.5,have>=need?gold:red,2);
     }
-    boolean canBuy(){return !t.busy()&&t.levels[selected/3]==selected%3&&available(inv(),selected);}
     void runes(){
         int h=B-38,tier=selected%3,b=selected/3,level=t.levels[b];
         card(11,34,294,h,face,edge);
@@ -57,14 +56,13 @@ final class MatrixScreen extends IndustryScreen {
             boolean done=t.levels[i/3]>i%3;
             button(x,y,56,D/3-4,(done?"◆ ":"◇ ")+(i<3?"稳态 ":"扩容 ")+TIER[i%3],()->selected=k,i==selected);
         }
-        text("◇  所需材料   /   背包库存",155,B+7,142,gold);
+        text("◇  所需材料   /   背包散料",155,B+7,142,gold);
         ingredient(PRIMAL_STEM_CELL,CELLS[tier],B+14+(D-55)/4);
         ingredient(MATERIAL[selected],PARTS[selected],B+34+(D-55)/2);
         text("◇  已刻印  "+(t.levels[0]+t.levels[1])+" / 6",185,I+7,119,gold);
         pair("单颗风险",percent(t.levels[0],1),185,I+23,118,ink);
         pair("批次上限","× "+t.maxBatch(),185,I+39,118,ink);
-        String s=level>tier?"已刻印":level<tier?"需先刻印前级":t.busy()?"运行中锁定":canBuy()?"刻印符文":"材料不足";
-        button(185,I+53,118,19,s,canBuy()?()->{if(canBuy())send(selected+1);}:null,canBuy());
+        label(level>tier?"团队已刻印":"到天枢刻印符文",185,I+62,118,9,tint,1);
         button(11,H-22,294,16,"‹    返回生命注入仪式",()->go(0),true);
     }
     @Override boolean meterVisible(){return page!=1;}
@@ -73,7 +71,7 @@ final class MatrixScreen extends IndustryScreen {
         key(m.formed);key(m.enabled);key(m.checkedUntil>System.currentTimeMillis());
         key(t.state.ordinal());key(t.busy());key(t.levels[0]);key(t.levels[1]);key(m.risk);
         if(page==1){
-            key(selected);key(count(inv(),PRIMAL_STEM_CELL));key(count(inv(),MATERIAL[selected]));key(canBuy());
+            key(selected);key(count(inv(),PRIMAL_STEM_CELL));key(count(inv(),MATERIAL[selected]));
         }else{
             key(editing);key(digits);key(t.limit);key(t.count);key(t.stock);key(t.balance);key(t.required);
             key(m.startLP);key(m.unitLP);key((t.remaining+19)/20);key(t.buses);key(MatrixTile.owner(t.getControllerSlot()));
@@ -120,6 +118,6 @@ final class MatrixScreen extends IndustryScreen {
             pair("稳态符文",t.levels[0]+" / 3",x,I+48,118,ink);
             pair("扩容符文",t.levels[1]+" / 3",x,I+65,118,ink);
         }
-        footer(m.enabled,MatrixMenu.ENABLE,MatrixMenu.DISABLE,"◇   符文升级",()->go(1));
+        footer(m.enabled,MatrixMenu.ENABLE,MatrixMenu.DISABLE,"◇   符文进度",()->go(1));
     }
 }

@@ -70,7 +70,7 @@ final class EdenScreen extends IndustryScreen {
         if(page==3){
             int i=focus*6,kind=m.detail[i],id=m.detail[i+5];
             text("◇  "+POSITION[focus]+"   /   "+status(m.states[focus]),x,I+5,117,gold);
-            text(kind==0?"未连接":kind==1?"血钢干细胞团":id>=0&&id<6?EdenRecipes.branches[id].mOutputs[0].func_82833_r():"等待分化配方",x,I+21,117,ink);
+            text(kind==0?"未连接":kind==1?"血钢干细胞团":id>=0&&id<EdenRecipes.branches.length?EdenRecipes.branches[id].mOutputs[0].func_82833_r():"等待分化配方",x,I+21,117,ink);
             pair("本批产出",num(m.detail[i+4]),x,I+36,117,ink);
             pair("进度",m.detail[i+3]==0?"待机":100*m.detail[i+2]/m.detail[i+3]+"%",x,I+50,117,ink);
             btn(x,I+58,117,16,"返回总览",()->go(0));
@@ -87,7 +87,7 @@ final class EdenScreen extends IndustryScreen {
             text("◇  运行总览",x,I+6,118,gold);
             pair("工作模块",Integer.bitCount(t.activeSlots)+" / "+Integer.bitCount((t.docks|t.docks>>1)&85),x,I+21,117,ink);
             pair("总并行","× "+m.lanes,x,I+35,117,ink);
-            pair("耗电",num(m.watts)+" EU/t",x,I+50,117,ink);
+            pair("耗电 EU/t",num(m.watts),x,I+50,117,ink);
             text(n==8192?"母本储备已满":n==0?"请放入母本":"再存 "+(128-n%128)+" 团增加 1 并行",x,I+67,118,gold);
         }
         footer(m.on,2,3,page==1?"返回总览":"◇   成长详情",()->go(page==1?0:1));

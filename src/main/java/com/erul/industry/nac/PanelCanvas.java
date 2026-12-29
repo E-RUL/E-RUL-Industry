@@ -76,7 +76,7 @@ final class PanelCanvas {
             g.scale(.5,.5);
             PanelCanvas c=new PanelCanvas(g);
             c.card(PAPER,FOIL,0,0,488,392);c.mark(37,28,.8);
-            c.label("科研升级材料",70,28,205,18,true,INK,false);
+            c.label("天枢研发材料",70,28,205,18,true,INK,false);
             c.label((n.ordinal()+1)+" / "+Node.PATH.length,393,28,82,15,true,GOLD,true);
             c.fill(LINE,19,53,450,1);c.fill(FOIL,19,52,40,3);
             c.card(0xf9f7ef,LINE,18,65,452,272);

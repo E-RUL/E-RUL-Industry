@@ -77,15 +77,15 @@ final class BayScreen extends IndustryScreen {
         }
         text(grow?"◇  "+state():"◇  生产诊断",185,I+6,118,gold);
         pair("主控",has(READY)?"就绪":has(LINK)?"等待":"断开",185,I+21,118,has(READY)?ink:red);
-        pair("可用 EU/t",num(v[POWER]),185,I+35,118,ink);
+        pair("可用 EU/t",num(m.availablePower()),185,I+35,118,ink);
         pair("输出",v[STATE]==7?"空间不足":"按批检查",185,I+49,118,v[STATE]==7?red:soft);
-        text(grow?"目标信号 "+v[DEMAND]+"    实收 "+v[INPUT]:"由总线投料匹配分化配方",185,I+66,118,ink);
+        text(grow?"目标信号 "+v[DEMAND]+"    实收 "+v[INPUT]:"强化体需主控接入 UMV 能源仓",185,I+66,118,ink);
     }
     @Override void snapshot(){
         key(m.feedback>System.currentTimeMillis());
         for(int i=0;i<OFFSET;i++){
             if(i==PROGRESS||i==ACTIVITY||i==COOL)continue;
-            if(i>=ACTIVE&&!grow)continue;
+            if(i>=ACTIVE&&i<=STABLE&&!grow)continue;
             key(v[i]);
         }
         key((v[COOL]+19)/20);
@@ -112,7 +112,7 @@ final class BayScreen extends IndustryScreen {
                 icon(product,185,I+1);text(product.func_82833_r(),204,I+9,99,gold);
             }else text("◇  运行概况",185,I+9,118,gold);
             pair("主控",has(READY)?"就绪":has(LINK)?"等待":"断开",185,I+29,118,has(READY)?ink:red);
-            pair("耗电",live?num((long)EdenRecipes.normal.mEUt*v[USED])+" EU/t":"—",185,I+47,118,ink);
+            pair("本批 EU/t",live?num(m.batchPower()):"—",185,I+47,118,ink);
             pair("剩余时间",live?(v[TOTAL]-v[PROGRESS]+19)/20+" 秒":"—",185,I+65,118,ink);
         }
         if(grow)footer(has(ENABLED),2,3,page==1?"返回总览":"◇   自动化指南",()->go(page==1?0:1));

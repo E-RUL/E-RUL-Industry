@@ -25,15 +25,30 @@ import com.github.vfyjxf.nee.utils.ItemUtils;
 import codechicken.nei.PositionedStack;
 import codechicken.nei.item.ItemFluidDisplay;
 import codechicken.nei.recipe.IRecipeHandler;
-import gregtech.api.enums.CondensateType;
+import com.erul.industry.AssemblyCondensate;
+import gregtech.api.enums.ItemList;
+import gregtech.api.interfaces.IDamagableItem;
 import gregtech.api.recipe.RecipeCategory;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.AssemblyLineUtils;
 import gregtech.api.util.GTUtility;
+import gregtech.nei.GTNEIDefaultHandler.FixedPositionedStack;
+import gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.processing.MTEIsaMill;
+import gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.production.chemplant.MTEChemicalPlant;
 import tectech.recipe.TecTechRecipeMaps;
 
-final class HaloRecipes extends GregTech5RecipeProcessor {
+public final class HaloRecipes extends GregTech5RecipeProcessor {
     private HaloRecipes() { super(true); }
+
+    /** Attach metadata to the processing packet only, never to the positive ingredients. */
+    public static void describe(NBTTagCompound input, Object handler) {
+        if (!(handler instanceof gregtech.nei.GTNEIDefaultHandler) || input == null) return;
+        Minecraft mc = Minecraft.func_71410_x();
+        Halo.Session session = mc.field_71439_g == null ? null : Halo.session(mc.field_71439_g);
+        if (session == null) return;
+        gregtech.api.recipe.RecipeMap<?> map = ((gregtech.nei.GTNEIDefaultHandler)handler).getRecipeMap();
+        if (map != null) input.func_74778_a(HaloPatternHint.KEY, map.unlocalizedName);
+    }
 
     static void install() {
         List<IRecipeProcessor> processors = RecipeProcessor.recipeProcessors;
@@ -49,8 +64,9 @@ final class HaloRecipes extends GregTech5RecipeProcessor {
     }
 
     static Item markerItem() {
-        // Only the machine that understands the marker can supply the registered item.
-        return GameRegistry.findItem("tenkeitech", "pattern_catalyst_marker");
+        // TT and Jingwei read the same item from the processing pattern's input list.
+        Item tt = GameRegistry.findItem("tenkeitech", "pattern_catalyst_marker");
+        return tt != null ? tt : HaloMarker.local;
     }
 
     @Override
@@ -79,17 +95,14 @@ final class HaloRecipes extends GregTech5RecipeProcessor {
 
             PositionedStack copy = positionedStack.copy();
             if (replaceCondensate) replaceCondensateWithSource(copy);
-            if (copy.item.field_77994_a == 0) {
-                if (preserveCircuits && preserveProgrammedCircuit(copy)) {
-                    copy.item.field_77994_a = 1;
-                } else if (isProgrammedCircuit(copy.item)) {
-                    if (NEEConfig.includeNonConsumableIngredients) copy.item.field_77994_a = 1;
-                    else continue;
-                } else if (recordCatalysts && isAssemblyLineDataStick(copy.item)) {
+            boolean recordZero = recordCatalysts && isZeroInput(copy, copy.item);
+            if (copy.item.field_77994_a == 0 || recordZero) {
+                if (isProgrammedCircuit(copy.item)) {
+                    if (!preserveCircuits && !NEEConfig.includeNonConsumableIngredients) continue;
+                    preserveProgrammedCircuit(copy, preserveCircuits && recordZero);
+                } else if (recordCatalysts && isResearchData(copy.item)) {
                     continue;
-                } else if (recordCatalysts && ItemUtils.getFluidFromDisplayStack(copy.item) == null
-                    && copy.item.func_77973_b() != GameRegistry.findItem("tenkeitech", "universal_wand")
-                    && copy.item.func_77973_b() != marker) {
+                } else if (recordZero && reusable(copy.item, marker)) {
                     replaceWithCatalystMarker(copy, marker);
                 } else if (NEEConfig.includeNonConsumableIngredients) {
                     copy.item.field_77994_a = 1;
@@ -102,6 +115,26 @@ final class HaloRecipes extends GregTech5RecipeProcessor {
         return recipeInputs;
     }
 
+    private static boolean isZeroInput(PositionedStack stack, ItemStack variant) {
+        // GT can hide quantities. NEE can also set the displayed zero to one on an earlier transfer.
+        if (stack instanceof FixedPositionedStack) {
+            FixedPositionedStack fixed = (FixedPositionedStack)stack;
+            if (!fixed.mIsInput || fixed.realStackSize != 0) return false;
+            if (variant.field_77994_a == 1 && (!fixed.renderRealStackSize || stack.items.length == 1))
+                return ItemUtils.getFluidFromDisplayStack(variant) == null;
+        }
+        return variant.field_77994_a == 0;
+    }
+
+    private static boolean reusable(ItemStack stack, Item marker) {
+        Item item = stack.func_77973_b();
+        if (item == null || item == marker || item instanceof HaloMarker
+            || item == GameRegistry.findItem("tenkeitech", "universal_wand")
+            || ItemUtils.getFluidFromDisplayStack(stack) != null
+            || stack.func_77958_k() > 0 || item instanceof IDamagableItem) return false;
+        return !MTEChemicalPlant.isCatalyst(stack) && !MTEIsaMill.isMillingBall(stack);
+    }
+
     private static boolean isCutterRecipeMap(gregtech.api.recipe.RecipeMap<?> recipeMap) {
         return recipeMap == RecipeMaps.cutterRecipes || recipeMap == RecipeMaps.cutterFakeRecipes;
     }
@@ -111,12 +144,9 @@ final class HaloRecipes extends GregTech5RecipeProcessor {
         FluidStack displayed = ItemUtils.getFluidFromDisplayStack(positionedStack.item);
         if (displayed == null || displayed.getFluid() == null || displayed.amount <= 0) return;
 
-        CondensateType type = CondensateType.getCondensateType(displayed.getFluid());
-        if (type == null) return;
-        FluidStack source = type.getSourceFluid();
-        if (source == null || source.getFluid() == null) return;
-        source = source.copy();
-        source.amount = displayed.amount;
+        FluidStack source;
+        try { source = AssemblyCondensate.sourceFor(displayed); }
+        catch (IllegalArgumentException | ArithmeticException unrelated) { return; }
 
         ItemStack replacement = ItemFluidDisplay.createStack(source);
         if (replacement == null) return;
@@ -127,38 +157,36 @@ final class HaloRecipes extends GregTech5RecipeProcessor {
     private static void replaceWithCatalystMarker(PositionedStack stack, Item marker) {
         ItemStack normalized = stack.item.func_77946_l();
         normalized.field_77994_a = 1;
-        NBTTagCompound payload = new NBTTagCompound();
-        payload.func_74768_a("schemaVersion", 1);
-        payload.func_74782_a("catalyst", GTUtility.saveItem(normalized));
-        NBTTagCompound tag = new NBTTagCompound();
-        tag.func_74782_a("tenkeitechCatalystMarker", payload);
-        stack.item = new ItemStack(marker, 1);
-        stack.item.func_77982_d(tag);
-        stack.items = new ItemStack[] { stack.item.func_77946_l() };
+        ItemStack encoded = HaloMarker.encode(marker, normalized);
+        if (encoded == null) return;
+        stack.item = encoded;
+        stack.items = new ItemStack[] { encoded.func_77946_l() };
     }
 
-    private static boolean preserveProgrammedCircuit(PositionedStack positionedStack) {
-        if (!isProgrammedCircuit(positionedStack.item)) return false;
-
-        positionedStack.item.field_77994_a = Math.max(1, positionedStack.item.field_77994_a);
-        if (positionedStack.items != null) {
-            for (ItemStack permutation : positionedStack.items) {
-                if (isProgrammedCircuit(permutation)) {
-                    permutation.field_77994_a = Math.max(1, permutation.field_77994_a);
-                }
-            }
+    private static void preserveProgrammedCircuit(PositionedStack stack, boolean record) {
+        // TT rejects circuits inside catalyst markers and reads their original item and damage.
+        // NEE may pack either the displayed stack or a permutation, so tag both detached copies.
+        preserveCircuit(stack.item, record);
+        for (ItemStack permutation : stack.items) {
+            if (isProgrammedCircuit(permutation)) preserveCircuit(permutation, record && isZeroInput(stack, permutation));
         }
-        return true;
+    }
+
+    private static void preserveCircuit(ItemStack circuit, boolean record) {
+        circuit.field_77994_a = Math.max(1, circuit.field_77994_a);
+        if (!record) return;
+        if (!circuit.func_77942_o()) circuit.func_77982_d(new NBTTagCompound());
+        circuit.func_77978_p().func_74774_a("erulJingweiCircuit", (byte)1);
     }
 
     private static boolean isProgrammedCircuit(ItemStack stack) {
         return stack != null && GTUtility.isAnyIntegratedCircuit(stack);
     }
 
-    private static boolean isAssemblyLineDataStick(ItemStack stack) {
+    private static boolean isResearchData(ItemStack stack) {
         if (stack == null || stack.func_77973_b() == null) return false;
         ItemStack identity = stack.func_77946_l();
         identity.field_77994_a = 1;
-        return AssemblyLineUtils.isItemDataStick(identity);
+        return AssemblyLineUtils.isItemDataStick(identity) || ItemList.Tool_DataOrb.isStackEqual(identity, false, true);
     }
 }

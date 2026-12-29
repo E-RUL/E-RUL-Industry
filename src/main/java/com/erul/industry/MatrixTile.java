@@ -32,6 +32,8 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
     }
     int remaining,total,count,limit=16,balance,required,buses,stock;
     final int[] levels=new int[2];
+    boolean followTeam=true;
+    private int[] pendingLevels;
 
     MatrixTile(int id){super(id,"erulindustry.life_matrix","Primordial Life Empowerment Matrix");}
     private MatrixTile(String name){super(name);}
@@ -97,6 +99,25 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
     @Override public void onFirstTick(IGregTechTileEntity base){
         super.onFirstTick(base);
         if(base.isClientSide())MatrixRenderer.track(this);
+        else syncResearch();
+    }
+    void syncResearch(){
+        IGregTechTileEntity base=getBaseMetaTileEntity();
+        if(base==null || !base.isServerSide())return;
+        ResearchData.Team team=ResearchHub.team(base);
+        if(team==null){
+            levels[0]=levels[1]=0;
+            return;
+        }
+        if(pendingLevels!=null){
+            team.mergeMatrix(pendingLevels);
+            pendingLevels=null;
+            base.func_70296_d();
+        }
+        levels[0]=team.matrix[0];
+        levels[1]=team.matrix[1];
+        int next=followTeam?maxBatch():Math.min(maxBatch(),limit);
+        if(limit!=next){limit=next;base.func_70296_d();}
     }
     static boolean isOrb(ItemStack stack){return stack!=null && stack.func_77973_b() instanceof IBloodOrb;}
     static String owner(ItemStack orb){
@@ -121,6 +142,7 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
     }
     @Override public CheckRecipeResult checkProcessing(){
         IGregTechTileEntity base=getBaseMetaTileEntity();
+        syncResearch();
         required=balance=stock=count=0;
         if((buses&4)==0)return waitFor(State.TIER);
         if(base.getWorld().func_72864_z(base.getXCoord(),base.getYCoord(),base.getZCoord()))return waitFor(State.HOLD);
@@ -133,7 +155,7 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
         List<ItemStack> inputs=getStoredInputs();
         for(ItemStack s:inputs)if(s!=null && s.func_77973_b()==Industry.Part.PRIMAL_STEM_CELL.item())
             stock=(int)Math.min(Integer.MAX_VALUE,(long)stock+s.field_77994_a);
-        int amount=Math.min(limit,stock);
+        int amount=Math.min(Math.min(limit,maxBatch()),stock);
         if(amount<=0)return waitFor(State.INPUT);
         ItemStack[] items=inputs.toArray(new ItemStack[0]);
         GTRecipe recipe=getRecipeMap().findRecipeQuery().items(items).voltage(getMaxInputVoltage()).find();
@@ -163,7 +185,15 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
         return super.onRunningTick(stack);
     }
     private void saveLevels(NBTTagCompound nbt){
-        nbt.func_74768_a("stability",levels[0]);nbt.func_74768_a("capacity",levels[1]);nbt.func_74768_a("batchLimit",limit);
+        if(pendingLevels!=null){
+            nbt.func_74768_a("stability",pendingLevels[0]);
+            nbt.func_74768_a("capacity",pendingLevels[1]);
+        }else{
+            nbt.func_82580_o("stability");
+            nbt.func_82580_o("capacity");
+        }
+        nbt.func_74768_a("batchLimit",limit);
+        nbt.func_74757_a("followTeam",followTeam);
     }
     @Override public void setItemNBT(NBTTagCompound nbt){super.setItemNBT(nbt);saveLevels(nbt);}
     @Override public void saveNBTData(NBTTagCompound nbt){
@@ -178,7 +208,9 @@ public final class MatrixTile extends IndustryController<MatrixTile> implements 
         int legacy=nbt.func_74764_b("limit")?nbt.func_74762_e("limit"):3;
         int requested=nbt.func_74764_b("batchLimit")?nbt.func_74762_e("batchLimit")
             :Ritual.LIMITS[Math.min(3+levels[1],Math.max(0,legacy))];
-        limit=Math.max(1,Math.min(maxBatch(),requested));
+        pendingLevels=nbt.func_74764_b("stability")||nbt.func_74764_b("capacity")?levels.clone():null;
+        limit=Math.max(1,Math.min(pendingLevels==null?Ritual.LIMITS[6]:maxBatch(),requested));
+        followTeam=nbt.func_74764_b("followTeam")?nbt.func_74767_n("followTeam"):limit==maxBatch();
         count=nbt.func_74762_e("batchCells");required=nbt.func_74762_e("batchLP");
     }
 }

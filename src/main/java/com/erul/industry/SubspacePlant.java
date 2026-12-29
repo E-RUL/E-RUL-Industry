@@ -37,6 +37,8 @@ import gregtech.api.structure.error.StructureError;
 import gregtech.api.structure.error.StructureErrors;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.MultiblockTooltipBuilder;
+import gregtech.api.util.shutdown.ShutDownReason;
+import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -48,33 +50,37 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** Four registered GT controllers. GT owns the hatches, progress, item outputs and ME transactions. */
 public final class SubspacePlant extends IndustryController<SubspacePlant>
-        implements ISurvivalConstructable, gregtech.api.interfaces.INEIPreviewModifier {
+        implements ISurvivalConstructable {
     static final int UNIT = 1000, BUFFER = 2400 * UNIT, COLLECT_RATE = 3250;
     private static final int IDLE = 0, RELEASE = 1, GENERATE = 2;
     private final Kind kind;
     private int groups = PlantLayout.MIN_COMBS;
     private String status = "待机";
-    private String lock = "", coordinates = "";
-    private int buffer, collected, sent, lastRate;
+    private String lock = "";
+    private int buffer, collected, sent;
+    private final TransferMeter receipts = new TransferMeter(), consumed = new TransferMeter();
     private final List<VoidHatch> ports = new ArrayList<>();
     private final BeamTransport beam = new BeamTransport();
+    private int legacyCredit;
+    // Only new batches are provisional while GT commits its stocking hatches.
+    private boolean processingInputs, newReaction, newBeam;
+    private int chargedPsi = -1, chargedCredit;
+    private int batchPsi;
     private Particle producing;
     private int beamCircuit, beamTicks, owed;
     private int[] axis;
     private int[] band;
-    boolean preview;
-    private MTEHatchDynamo generator;
 
-    @Override public void onPreviewConstruct(ItemStack trigger) { preview = true; }
-    @Override public void onPreviewStructureComplete(ItemStack trigger) { preview = false; }
+    private MTEHatchDynamo generator;
     private long activeTick;
     // GT can reset progress on structural failure. Keep the paid branch and delivered ticks separately.
     private int branch, settledTicks, batchTicks = REACTION_TICKS;
     private int storedPsi;
+    private boolean outputBlocked;
     private long capturedAt = -CYCLE, sentAt = -CYCLE;
 
     private int voidCapacity() { return kind == REACTOR ? 12_000 * UNIT : BUFFER; }
-    private int psiCapacity() { return groups * 4000; }
+    private int psiCapacity() { return groups * FreeYazi.STORAGE_PER_COMB; }
 
     static void register() {
         for (Kind k : Kind.values()) {
@@ -170,7 +176,8 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         if (kind==REACTOR) axis=PlantStructure.position(b,kind,0,40,40);
         if (kind==SIPHON) {
             if (beam.outputs.isEmpty()) errors.add(StructureErrors.of("erulindustry.structure.beam"));
-            band=captureBand(b);
+            band = FreeYazi.captureBand(PlantStructure.position(b, kind, -12, 3, 5),
+                PlantStructure.position(b, kind, 12, 3, 5 + 8 * (groups - 1)));
         }
         if (kind == REACTOR) checkHatchMin(errors, InputHatch, 1);
         if (kind == REACTOR) {
@@ -180,8 +187,9 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
             return;
         }
         if (kind == ACCELERATOR) {
-            checkHatchMin(errors, InputBus, 1);
-            if (mOutputBusses.isEmpty() && beam.outputs.isEmpty()) errors.add(StructureErrors.of("erulindustry.structure.target"));
+            boolean legacyBatch = mOutputItems != null && mOutputItems.length > 0 && !mOutputBusses.isEmpty();
+            if (mOutputHatches.isEmpty() && beam.outputs.isEmpty() && !legacyBatch)
+                errors.add(StructureErrors.of("erulindustry.structure.target"));
         }
         List<MTEHatch> energy = getExoticAndNormalEnergyHatchList();
         if (energy.isEmpty()) errors.add(StructureErrors.missingHatch(Energy));
@@ -191,30 +199,46 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
 
     boolean hasPort() { return kind == DISH || kind == REACTOR; }
     boolean accepts(VoidHatch hatch) {
-        IGregTechTileEntity b=getBaseMetaTileEntity();
-        return kind==REACTOR && isValid() && mMachine && b.isAllowedToWork() && ports.contains(hatch)
-            && PlantStructure.loaded(b,kind,groups);
+        IGregTechTileEntity b = getBaseMetaTileEntity();
+        if (!hasPort() || hatch.output != (kind == DISH) || !isValid() || !mMachine || !b.isAllowedToWork()
+                || !ports.contains(hatch) || !PlantStructure.loaded(b, kind, groups)) return false;
+        if (!(hatch instanceof WirelessVoidHatch)) return true;
+        IGregTechTileEntity tile = hatch.getBaseMetaTileEntity();
+        return VoidEndpoint.installed(b) && VoidEndpoint.installed(tile)
+            && VoidEndpoint.authorized(b.getOwnerUuid(), tile.getOwnerUuid());
     }
-    private void transfer() {
-        sent=0;
-        for (VoidHatch hatch:ports) {
-            if (!hatch.isValid()) continue;
+    private void transfer(long now) {
+        for (VoidHatch hatch : ports) {
+            if (!hatch.isValid() || !hatch.attachedTo(this) || !hatch.enabled()) continue;
+            if (hatch instanceof WirelessVoidHatch && !accepts(hatch)) continue;
             int moved;
-            if (kind==DISH) {
-                moved=Math.min(buffer/UNIT,VoidHatch.CAPACITY-hatch.stored);
-                if (moved>0) { hatch.change(moved); buffer-=moved*UNIT; }
-                int delivered=SpatialPipe.deliver(hatch.getBaseMetaTileEntity(),hatch.stored);
-                if (delivered>0) { hatch.change(-delivered); sent+=delivered; }
+            if (kind == DISH) {
+                moved = Math.min(buffer / UNIT, hatch.capacity() - hatch.stored);
+                if (moved > 0) {
+                    hatch.change(moved);
+                    buffer -= moved * UNIT;
+                }
+                hatch.service(now);
             } else {
-                moved=Math.min(hatch.stored,(voidCapacity()-buffer)/UNIT);
-                if (moved>0) {
+                hatch.service(now);
+                moved = Math.min(hatch.stored, (voidCapacity() - buffer) / UNIT);
+                if (moved > 0) {
                     hatch.change(-moved);
-                    buffer+=moved*UNIT;
-                    if (buffer>=VOID_COST*UNIT) recipeCheckImmediately=true;
+                    buffer += moved * UNIT;
+                    receipts.record(now, moved);
+                    if (buffer >= VOID_COST * UNIT) recipeCheckImmediately = true;
                 }
             }
-            if (moved>0) func_70296_d();
+            if (moved > 0) func_70296_d();
         }
+    }
+
+    private void collectBeam() {
+        int received = beam.collect();
+        if (received <= 0) return;
+        receipts.record(getBaseMetaTileEntity().getWorld().func_82737_E(), received);
+        if (mMaxProgresstime == 0) recipeCheckImmediately = true;
+        func_70296_d();
     }
     @Override protected void runMachine(IGregTechTileEntity b, long tick) {
         if (!b.isAllowedToWork() || !mMachine || hasPort() && axis==null || kind==SIPHON && band==null) return;
@@ -223,13 +247,17 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
             return;
         }
         if (kind==DISH) collected=0;
-        if (hasPort() && tick%5==0) transfer();
-        if (kind == SIPHON && tick % CYCLE == 0 && storedPsi > 0) {
-            int amount = Math.min(storedPsi, groups * POINTS_PER_COMB / POINTS_PER_PARTICLE);
-            sent = beam.send(YAZI, amount, 1000);
-            sentAt = b.getWorld().func_82737_E();
-            if (sent > 0) {
-                storedPsi -= sent;
+        if (hasPort() && tick % VoidHatch.INTERVAL == 0) transfer(VoidHatch.serverTick(b));
+        if (kind == ACCELERATOR && beam.stock < BeamTransport.CAPACITY) collectBeam();
+        long now = b.getWorld().func_82737_E();
+        if (kind == SIPHON && tick % 5 == 0 && storedPsi > 0 && (now < sentAt || now - sentAt >= CYCLE)) {
+            int amount = Math.min(storedPsi, FreeYazi.rate(groups));
+            int delivered = beam.send(YAZI, amount, 1000);
+            outputBlocked = delivered < amount;
+            if (delivered > 0) {
+                sent = delivered;
+                sentAt = now;
+                storedPsi -= delivered;
                 recipeCheckImmediately = true;
                 func_70296_d();
             }
@@ -237,7 +265,7 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         super.runMachine(b, tick);
         if (kind == REACTOR) {
             if (branch != IDLE && tick % 4 == 0) sendProgress();
-        } else if (activeTick>0 && b.getWorld().func_82737_E()-activeTick<10 && tick%10==0)
+        } else if (kind != DISH && activeTick > 0 && now - activeTick < 10 && tick % 10 == 0)
             PlantSignal.send(b,kind,groups,branch,settledTicks);
     }
 
@@ -271,13 +299,13 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         switch (kind) {
             case DISH:
                 if (target() == null) return waitFor("寻找活动裂隙", NO_RECIPE);
-                if (buffer == BUFFER) return waitFor("缓存已满，检查虚能输出仓和管线", NO_RECIPE);
+                if (buffer == BUFFER) return waitFor("缓存已满，检查虚能输出仓和连接", NO_RECIPE);
                 if (!powered(COLLECT_EU)) return waitFor("供电不足", insufficientPower(COLLECT_EU));
                 return start(CYCLE, -COLLECT_EU, "锁定裂隙");
             case REACTOR: return startReaction();
             case SIPHON:
-                if (storedPsi >= psiCapacity()) return waitFor("缓存已满", NO_RECIPE);
-                if (availableParticles() == 0) return waitFor("自由亚子不足", NO_RECIPE);
+                if (psiCapacity() - storedPsi < groups) return waitFor("缓存已满，等待束流输出", NO_RECIPE);
+                if (!hasBundle()) return waitFor("自由亚子不足", NO_RECIPE);
                 if (!powered(groups * COMB_EU)) return waitFor("供电不足", insufficientPower(groups * COMB_EU));
                 return start(CYCLE, -groups * COMB_EU, "虹吸中");
             case ACCELERATOR: return startTarget();
@@ -292,7 +320,12 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
     }
     private boolean processTick(ItemStack stack) {
         if (kind == REACTOR) return react();
-        if (kind == SIPHON) lEUt = -groups * COMB_EU;
+        if (kind == SIPHON && lEUt != -groups * COMB_EU) {
+            // An expanded comb must pay for a full cycle at the new size.
+            mProgresstime = 0;
+            lEUt = -groups * COMB_EU;
+        }
+        if (producing != null && beamTicks == CYCLE) return emit(stack);
         if (!powered(getActualEnergyUsage())) {
             status = "供电不足，暂停";
             return false;
@@ -300,7 +333,12 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         if (kind == DISH) return collect(stack);
         if (kind == SIPHON) return siphon(stack);
         if (producing!=null) return emit(stack);
-        if (mProgresstime + 1 >= mMaxProgresstime && (mOutputBusses.isEmpty() || !canOutputAll(mOutputItems))) {
+        if (mProgresstime + 1 >= mMaxProgresstime && mOutputFluids != null && mOutputFluids.length > 0
+                && (mOutputHatches.isEmpty() || !canOutputAll(mOutputFluids))) {
+            status = "等待熔融金属输出";
+            return false;
+        }
+        if (mProgresstime + 1 >= mMaxProgresstime && mOutputItems != null && mOutputItems.length > 0 && (mOutputBusses.isEmpty() || !canOutputAll(mOutputItems))) {
             status = "等待输出总线";
             return false;
         }
@@ -327,17 +365,13 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
             if (r.dimension != world.field_73011_w.field_76574_g || r.escapeLimit() <= 0) continue;
             long d2 = distanceSquared(b, r);
             if (d2 == Long.MAX_VALUE || !ledger.openingLoaded(world, r)) continue;
-            if (r.id.equals(lock)) {
-                if (coordinates.isEmpty()) coordinates = r.x + ", " + r.y + ", " + r.z;
-                return r;
-            }
+            if (r.id.equals(lock)) return r;
             if (d2 < nearest) {
                 nearest = d2;
                 best = r;
             }
         }
         lock = best == null ? "" : best.id;
-        coordinates = best == null ? "" : best.x + ", " + best.y + ", " + best.z;
         return best;
     }
     private boolean collect(ItemStack stack) {
@@ -347,13 +381,15 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
             return false;
         }
         if (buffer == BUFFER || r.remainingEscape() == 0) {
-            status = buffer == BUFFER ? "缓存已满，检查虚能输出仓和管线" : "共享逸出额度已用尽";
+            status = buffer == BUFFER ? "缓存已满，检查虚能输出仓和连接" : "共享逸出额度已用尽";
             return false;
         }
         if (!super.onRunningTick(stack)) return false;
         RiftLedger ledger = RiftLedger.get(getBaseMetaTileEntity().getWorld());
         collected = (int)ledger.claimEscape(r.id, Math.min(COLLECT_RATE, BUFFER - buffer));
         buffer += collected;
+        receipts.record(getBaseMetaTileEntity().getWorld().func_82737_E(), collected);
+        PlantSignal.capture(getBaseMetaTileEntity(), r, collected);
         status = "捕捉中";
         return true;
     }
@@ -366,6 +402,7 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
                 return waitFor("氢气不足", NO_RECIPE);
             updateSlots();
             buffer -= VOID_COST * UNIT;
+            newReaction = processingInputs;
             branch = getBaseMetaTileEntity().getWorld().field_73012_v.nextInt(5) == 0 ? GENERATE : RELEASE;
             settledTicks = 0;
             batchTicks = REACTION_TICKS;
@@ -424,45 +461,30 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         return true;
     }
 
-    private int[] captureBand(IGregTechTileEntity b) {
-        int[] a=PlantStructure.position(b,kind,-12,3,5);
-        int[] end=PlantStructure.position(b,kind,12,3,5+8*(groups-1));
-        int left=Math.min(a[0],end[0])>>4, right=Math.max(a[0],end[0])>>4;
-        int top=Math.min(a[2],end[2])>>4, bottom=Math.max(a[2],end[2])>>4;
-        int[] cells=new int[(right-left+9)*(bottom-top+9)*2];
-        int cursor=0;
-        for (int ring=0;ring<=4;ring++) for (int x=left-ring;x<=right+ring;x++) {
-            for (int z=top-ring;z<=bottom+ring;z++) {
-                if (ring>0 && x>left-ring && x<right+ring && z>top-ring && z<bottom+ring) continue;
-                cells[cursor++]=x; cells[cursor++]=z;
-            }
-        }
-        return cells;
+    private boolean hasBundle() {
+        if (band == null) return false;
+        FreeYazi field = FreeYazi.get(getBaseMetaTileEntity().getWorld());
+        return field.inRange(band, FreeYazi.POINTS_PER_BUNDLE) == FreeYazi.POINTS_PER_BUNDLE;
     }
-    private int nearby(int limit, boolean withdraw) {
-        FreeYazi stock=FreeYazi.get(getBaseMetaTileEntity().getWorld());
-        int remaining=limit;
-        for (int i=0;i<band.length && remaining>0;i+=2) {
-            int x=band[i], z=band[i+1];
-            remaining-=(int)(withdraw ? stock.extract(x,z,remaining) : Math.min(remaining,stock.amount(x,z)));
-        }
-        return limit-remaining;
-    }
-    private int availableParticles() { return nearby(groups*POINTS_PER_COMB,false)/POINTS_PER_PARTICLE; }
+
     private boolean siphon(ItemStack stack) {
         int room = psiCapacity() - storedPsi;
-        int available = Math.min(room, availableParticles());
-        if (available <= 0) {
-            status = room <= 0 ? "缓存已满" : "自由亚子不足";
+        if (room < groups) {
+            status = "缓存已满，等待束流输出";
+            return false;
+        }
+        boolean finishing = mProgresstime + 1 >= mMaxProgresstime;
+        if (finishing && !hasBundle()) {
+            status = "自由亚子不足";
             return false;
         }
         if (!super.onRunningTick(stack)) return false;
         status = "虹吸中";
-        if (mProgresstime + 1 >= mMaxProgresstime) {
-            // Both passes run on the server thread. Withdraw only whole particles.
-            collected = nearby(available * POINTS_PER_PARTICLE, true) / POINTS_PER_PARTICLE;
+        if (finishing) {
+            World world = getBaseMetaTileEntity().getWorld();
+            collected = FreeYazi.get(world).capture(band, groups, room);
             storedPsi += collected;
-            capturedAt = getBaseMetaTileEntity().getWorld().func_82737_E();
+            capturedAt = world.func_82737_E();
             func_70296_d();
         }
         return true;
@@ -486,6 +508,7 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
                 if (!powered(r.mEUt)) return waitFor("供电不足",insufficientPower(r.mEUt));
                 if (!r.isRecipeInputEqual(true,false,1,fluids,items)) return NO_RECIPE;
                 updateSlots();
+                newBeam = processingInputs;
                 producing=choice.particle;
                 beamCircuit=circuit; beamTicks=0; owed=RATE;
                 func_70296_d();
@@ -493,45 +516,125 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
             }
             return waitFor("等待靶材",NO_RECIPE);
         }
-        int prior=beam.stock;
-        beam.collect();
-        if (prior!=beam.stock) func_70296_d();
-        for (GTRecipe r:new GTRecipe[]{hes,aus}) {
+        for (GTRecipe r : metals) {
             if (!r.mEnabled || !r.isRecipeInputEqual(false,false,1,fluids,items)) continue;
-            if (mOutputBusses.isEmpty() || !canOutputAll(r.mOutputs)) return waitFor("等待输出总线",ITEM_OUTPUT_FULL);
+            if (mOutputHatches.isEmpty() || !canOutputAll(r.mFluidOutputs)) return waitFor("等待熔融金属输出",FLUID_OUTPUT_FULL);
             if (!powered(r.mEUt)) return waitFor("供电不足",insufficientPower(r.mEUt));
-            int cost=r.mSpecialValue;
-            // Only old inventory can supply this fluid. Keep paid Ψ if the target is removed.
-            for (FluidStack f:fluids) {
-                if (beam.stock>=cost) break;
-                if (f==null || f.getFluid()!=Industry.BOUND_YAZI || f.amount<=0) continue;
-                int amount=Math.min(f.amount,cost-beam.stock);
-                f.amount-=amount; beam.stock+=amount;
-                func_70296_d();
-            }
-            if (beam.stock<cost) { updateSlots(); return waitFor("束缚态亚子不足",NO_RECIPE); }
-            if (!r.isRecipeInputEqual(true,false,1,fluids,items)) return NO_RECIPE;
-            beam.stock-=cost;
-            updateSlots();
-            mOutputItems=new ItemStack[]{r.mOutputs[0].func_77946_l()};
-            return start(r.mDuration,-r.mEUt,"粒子加速中");
+            return startMetal(r, fluids, items);
         }
         return waitFor("等待靶材",NO_RECIPE);
     }
+
+    private CheckRecipeResult startMetal(GTRecipe r, FluidStack[] fluids, ItemStack[] items) {
+        boolean legacy = r == hes || r == aus;
+        int credit = legacy ? Math.min(legacyCredit, r.mSpecialValue) : 0;
+        int required = r.mSpecialValue - credit;
+        if (beam.stock < required) collectBeam();
+        int psi = Math.min(beam.stock, required);
+        int missing = required - psi;
+        if (missing > 0 && (!legacy || legacyFluid(fluids, missing, false) < missing))
+            return waitFor("等待束缚态亚子束流 · 缺 " + missing + " Ψ", NO_RECIPE);
+
+        // GT verifies both melts before mutating any stacks, including split and ME inputs.
+        if (!r.isRecipeInputEqual(true, false, 1, fluids, items)) return NO_RECIPE;
+        if (missing > 0) legacyFluid(fluids, missing, true);
+        beam.stock -= psi;
+        legacyCredit -= credit;
+        batchPsi = r.mSpecialValue;
+        if (processingInputs) {
+            chargedPsi = psi;
+            chargedCredit = credit;
+        } else consumed.record(getBaseMetaTileEntity().getWorld().func_82737_E(), psi);
+        updateSlots();
+        mOutputFluids = new FluidStack[]{r.mFluidOutputs[0].copy()};
+        func_70296_d();
+        return start(r.mDuration, -r.mEUt, "粒子加速中");
+    }
+
+    private static int legacyFluid(FluidStack[] fluids, int needed, boolean consume) {
+        int taken = 0;
+        for (FluidStack fluid : fluids) {
+            if (fluid == null || fluid.getFluid() != Industry.BOUND_YAZI || fluid.amount <= 0) continue;
+            int amount = Math.min(fluid.amount, needed - taken);
+            if (consume) fluid.amount -= amount;
+            taken += amount;
+            if (taken == needed) break;
+        }
+        return taken;
+    }
+
+    @Override public void startRecipeProcessing() {
+        super.startRecipeProcessing();
+        processingInputs = true;
+    }
+
+    @Override public void endRecipeProcessing() {
+        super.endRecipeProcessing();
+        processingInputs = false;
+        if (chargedPsi < 0 && !newReaction && !newBeam) return;
+        if (!checkRecipeResult.wasSuccessful() || mMaxProgresstime <= 0) {
+            if (mMaxProgresstime > 0) stopMachine(ShutDownReasonRegistry.CRITICAL_NONE);
+            if (newReaction) {
+                buffer += VOID_COST * UNIT;
+                branch = IDLE;
+                settledTicks = 0;
+            }
+            if (newBeam) {
+                producing = null;
+                beamTicks = owed = 0;
+            }
+            if (chargedPsi >= 0) {
+                beam.stock += chargedPsi;
+                legacyCredit += chargedCredit;
+                batchPsi = 0;
+            }
+            status = "输入扣取失败，等待重试";
+            func_70296_d();
+        } else if (chargedPsi > 0) {
+            consumed.record(getBaseMetaTileEntity().getWorld().func_82737_E(), chargedPsi);
+        }
+        newReaction = newBeam = false;
+        chargedPsi = -1;
+        chargedCredit = 0;
+    }
+
+    // GT clears progress and outputs on shutdown. Preserve only committed metal batches,
+    // using GT's existing NBT and completion path so a resumed batch never pays twice.
+    @Override public void stopMachine(ShutDownReason reason) {
+        if (kind != ACCELERATOR || chargedPsi >= 0 || mMaxProgresstime <= 0
+                || mOutputFluids == null || mOutputFluids.length == 0 || mOutputFluids[0] == null) {
+            super.stopMachine(reason);
+            return;
+        }
+        FluidStack[] paid = mOutputFluids;
+        int elapsed = mProgresstime, duration = mMaxProgresstime;
+        long eu = lEUt;
+        super.stopMachine(reason);
+        mOutputFluids = paid;
+        mProgresstime = elapsed;
+        start(duration, eu, "粒子加速暂停");
+    }
+
     private CheckRecipeResult resumeBeam() {
-        mProgresstime=beamTicks;
+        mProgresstime=Math.min(beamTicks, CYCLE - 1);
         return start(CYCLE,-GENERATE_EU,"粒子加速中");
     }
     private boolean emit(ItemStack stack) {
         if (!beam.ready(producing)) { status="束流输出受阻"; return false; }
-        if (!super.onRunningTick(stack)) return false;
-        status="粒子加速中";
-        if (++beamTicks<CYCLE) return true;
-        lastRate=beam.send(producing,owed,ENERGIES[beamCircuit-1]);
-        owed-=lastRate;
-        if (owed>0) { beamTicks=CYCLE-1; return false; }
-        producing=null; beamTicks=0;
+        status = "粒子加速中";
+        if (beamTicks < CYCLE) {
+            if (!super.onRunningTick(stack)) return false;
+            if (++beamTicks < CYCLE) return true;
+        }
+        int delivered = beam.send(producing, owed, ENERGIES[beamCircuit - 1]);
+        owed -= delivered;
         func_70296_d();
+        if (owed > 0) {
+            status = "束流输出受阻";
+            return false;
+        }
+        producing = null;
+        beamTicks = 0;
         return true;
     }
 
@@ -541,37 +644,78 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         return status;
     }
 
-    private String report() {
+    private String report() { return String.join("\n", consoleLines()); }
+
+    String[] consoleLines() {
         IGregTechTileEntity b = getBaseMetaTileEntity();
-        if (b == null || !b.isServerSide()) return "";
+        if (b == null || !b.isServerSide()) return new String[0];
+        World world = b.getWorld();
+        long now = world.func_82737_E();
         boolean running = mMachine && b.isAllowedToWork();
-        String state = shortStatus();
-        if (hasPort()) state += "\n虚能 " + buffer / UNIT + "/" + voidCapacity() / UNIT;
-        if (kind == DISH) {
-            if (!coordinates.isEmpty()) state += "\n目标 " + coordinates;
-            state += "\n捕捉 " + (running ? collected : 0) + " 点/t · 余 " + buffer % UNIT
-                + " 点\n送出 " + (running ? sent : 0) + " 虚能/5t";
-        } else if (kind == REACTOR) {
-            state += "\n反应 " + settledTicks + "/" + (branch == IDLE ? REACTION_TICKS : batchTicks) + " t";
-            if (branch == GENERATE) state += "\n发电 " + (running && activeTick > 0 && b.getWorld().func_82737_E() - activeTick <= 1 && "发电中".equals(status) ? GENERATE_EU : 0) + " EU/t";
-        } else if (kind == SIPHON) {
-            long now = b.getWorld().func_82737_E();
-            state += "\n" + groups + " 组 · " + storedPsi + "/" + psiCapacity() + " Ψ"
-                + "\n采集 " + (running && now - capturedAt < CYCLE ? collected : 0)
-                + " · 输出 " + (running && now - sentAt < CYCLE ? sent : 0) + " Ψ/s";
-            if (mMachine && band != null) {
-                FreeYazi field = FreeYazi.get(b.getWorld());
-                long total = 0;
-                for (int i = 0; i < band.length; i += 2)
-                    total += Math.min(Long.MAX_VALUE - total, field.amount(band[i], band[i+1]));
-                state += "\n自由亚子 " + total + " 点";
+        boolean active = running && activeTick > 0 && now - activeTick <= 1;
+        List<String> lines = new ArrayList<>();
+        lines.add(shortStatus());
+        if (kind != REACTOR && mMaxProgresstime > 0)
+            lines.add("进度 " + mProgresstime + "/" + mMaxProgresstime + " t · " + (active ? getActualEnergyUsage() : 0) + " EU/t");
+        if (hasPort()) {
+            lines.add("虚能 " + buffer / UNIT + "/" + voidCapacity() / UNIT + " · 余 " + buffer % UNIT + " 点");
+            int stored = 0, capacity = 0, rate = 0, recent = 0;
+            long tick = VoidHatch.serverTick(b);
+            for (VoidHatch hatch : ports) {
+                if (!hatch.isValid() || !hatch.attachedTo(this)) continue;
+                stored += hatch.stored;
+                capacity += hatch.capacity();
+                rate += hatch.traffic.total(tick);
+                recent += hatch.traffic.recent(tick, VoidHatch.INTERVAL);
             }
-        } else {
-            state += "\n束缚态亚子 " + beam.stock + "/" + BeamTransport.CAPACITY + " Ψ";
-            if (producing != null) state += "\n" + producing.getLocalisedName() + " · " + ENERGIES[beamCircuit-1]
-                + " keV\n" + RATE + "/s · 聚焦 100%\n待发送 " + owed;
+            lines.add((kind == DISH ? "输出仓 " : "输入仓 ") + stored + "/" + capacity + " 虚能");
+            if (kind == DISH) lines.add("送出 " + recent + " 虚能/5t · " + rate + " 虚能/s");
+            else lines.add("入堆 " + receipts.total(tick) + " 虚能/s · 满载需 " + VOID_COST * CYCLE / REACTION_TICKS + "/s");
         }
-        return state;
+        if (kind == DISH) {
+            lines.add("捕捉 " + (active ? collected : 0) + " 点/t · " + receipts.total(now) + " 点/s");
+            lines.add("单机上限 " + COLLECT_RATE * CYCLE / UNIT + " 虚能/s");
+            RiftLedger.Rift r = lock.isEmpty() ? null : RiftLedger.get(world).byId(lock);
+            if (r == null) lines.add("未锁定裂隙");
+            else {
+                lines.add("锁定 D" + r.dimension + " · " + r.x + ", " + r.y + ", " + r.z);
+                lines.add("稳定度 " + r.stability() * 100 / RiftLedger.LIMIT + "% · 供能稳定器 " + r.power);
+                lines.add("共享逸出余量 " + r.remainingEscape() + "/" + r.escapeLimit() + " 点/t");
+                if (r.terminal) lines.add("§c裂隙已失稳");
+                else if (r.closing > 0) lines.add("裂隙正在闭合");
+                else if (r.escapeLimit() == 0) lines.add("等待裂隙恢复活动");
+                else if (r.power == 0) lines.add("§c失稳警报 · 稳定器断供，预计剩余 " + r.collapseTicks() + " t");
+            }
+        } else if (kind == REACTOR) {
+            lines.add("反应 " + settledTicks + "/" + (branch == IDLE ? REACTION_TICKS : batchTicks) + " t");
+            lines.add("每批 " + VOID_COST + " 虚能 · 2,000,000 L 氢气");
+            if (branch == GENERATE) lines.add("发电 " + (active && "发电中".equals(status) ? GENERATE_EU : 0) + " EU/t");
+            else if (branch == RELEASE) lines.add("本批释放 " + (batchTicks == CYCLE ? 12_000 : YAZI_YIELD) + " 点自由亚子");
+            else lines.add("自由亚子 " + YAZI_YIELD + " 点/批 · 80%");
+        } else if (kind == SIPHON) {
+            lines.add(groups + " 组 · " + storedPsi + "/" + psiCapacity() + " Ψ");
+            lines.add("吸取上限 " + groups * FreeYazi.POINTS_PER_COMB + " 点/s · 每 8 点产 " + groups + " Ψ");
+            lines.add("产能上限 " + FreeYazi.rate(groups) + " Ψ/s");
+            lines.add("采集 " + (running && now - capturedAt < CYCLE ? collected : 0)
+                + " · 输出 " + (running && now - sentAt < CYCLE ? sent : 0) + " Ψ/s");
+            if (mMachine && band != null) lines.add("外扩 " + FreeYazi.RANGE + " 区块 · 自由亚子 "
+                + FreeYazi.get(world).inRange(band, Long.MAX_VALUE) + " 点");
+            if (outputBlocked && storedPsi > 0) lines.add("束流受阻 · 检查连接、过滤与下游余量");
+        } else {
+            lines.add("束缚态亚子 " + beam.stock + "/" + BeamTransport.CAPACITY + " Ψ");
+            lines.add("入库 " + receipts.total(now) + " · 实耗 " + consumed.total(now) + " Ψ/s");
+            if (legacyCredit > 0) lines.add("哈尔、奥斯旧库存抵扣 " + legacyCredit + " Ψ");
+            if (mOutputFluids != null && mOutputFluids.length > 0 && mOutputFluids[0] != null) {
+                lines.add(mOutputFluids[0].getLocalizedName() + " · " + mOutputFluids[0].amount + " L");
+                if (batchPsi > 0 && mMaxProgresstime > 0)
+                    lines.add("每批 " + batchPsi + " Ψ · 满载需 " + (long)batchPsi * CYCLE / mMaxProgresstime + " Ψ/s");
+            }
+            if (producing != null) {
+                lines.add(producing.getLocalisedName() + " · " + ENERGIES[beamCircuit - 1] + " keV");
+                lines.add(RATE + "/s · 聚焦 100% · 待发送 " + owed);
+            }
+        }
+        return lines.toArray(new String[0]);
     }
 
     @Override protected MTEMultiBlockBaseGui<?> getGui() {
@@ -592,21 +736,26 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
     }
     @Override public String[] getInfoData() {
         List<String> lines = new ArrayList<>(Arrays.asList(super.getInfoData()));
-        lines.addAll(Arrays.asList(report().split("\n")));
+        lines.addAll(Arrays.asList(consoleLines()));
         return lines.toArray(new String[0]);
     }
     @Override public void saveNBTData(NBTTagCompound n) {
         super.saveNBTData(n);
         if (kind==ACCELERATOR) {
             n.func_74768_a("boundStock",beam.stock);
+            n.func_74768_a("legacyCredit", legacyCredit);
+            n.func_74768_a("batchPsi", batchPsi);
             if (producing!=null) {
                 n.func_74768_a("beamId",producing.getId());
                 n.func_74768_a("beamCircuit",beamCircuit);
                 n.func_74768_a("beamTicks",beamTicks);
                 n.func_74768_a("owed",owed);
-            }
+            } else n.func_82580_o("owed");
         }
-        if (kind == SIPHON) n.func_74768_a("siphonPsi", storedPsi);
+        if (kind == SIPHON) {
+            n.func_74768_a("siphonPsi", storedPsi);
+            n.func_74772_a("siphonSentAt", sentAt);
+        }
         if (hasPort()) n.func_74768_a("voidPoints", buffer);
         if (kind == DISH) n.func_74778_a("riftLock", lock);
         if (kind == REACTOR) {
@@ -618,16 +767,25 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
     @Override public void loadNBTData(NBTTagCompound n) {
         super.loadNBTData(n);
         if (kind==ACCELERATOR) {
-            beam.stock=Math.max(0,Math.min(BeamTransport.CAPACITY,n.func_74762_e("boundStock")));
+            // 0.19.x mixed genuine beam pulses with retired fluid in boundStock.
+            int saved = Math.max(0, Math.min(BeamTransport.CAPACITY, n.func_74762_e("boundStock")));
+            boolean split = n.func_74764_b("legacyCredit");
+            beam.stock = split ? saved : 0;
+            legacyCredit = split ? Math.max(0, Math.min(BeamTransport.CAPACITY, n.func_74762_e("legacyCredit"))) : saved;
+            batchPsi = Math.max(0, n.func_74762_e("batchPsi"));
+            producing = null;
             int id=n.func_74762_e("beamId");
             beamCircuit=n.func_74762_e("beamCircuit");
             beamTicks=n.func_74762_e("beamTicks");
             owed=n.func_74762_e("owed");
-            if (id>=0 && id<21 && beamCircuit>=1 && beamCircuit<=ENERGIES.length && beamTicks>=0 && beamTicks<CYCLE
+            if (id>=0 && id<21 && beamCircuit>=1 && beamCircuit<=ENERGIES.length && beamTicks>=0 && beamTicks<=CYCLE
                     && owed>0 && owed<=RATE) producing=Particle.getParticleFromId(id);
         }
         // Retain overflow after down-sizing. It can drain, but blocks further collection.
-        if (kind == SIPHON) storedPsi = Math.max(0, n.func_74762_e("siphonPsi"));
+        if (kind == SIPHON) {
+            storedPsi = Math.max(0, n.func_74762_e("siphonPsi"));
+            sentAt = n.func_74764_b("siphonSentAt") ? n.func_74763_f("siphonSentAt") : -CYCLE;
+        }
         if (hasPort()) buffer = Math.max(0, Math.min(voidCapacity(), n.func_74762_e("voidPoints")));
         if (kind == DISH) lock = n.func_74779_i("riftLock");
         if (kind == REACTOR) {

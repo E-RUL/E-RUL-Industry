@@ -10,6 +10,7 @@ import net.minecraft.world.WorldSavedData;
 /** Per-dimension inventory. Coordinates are chunk indices. Call from the server thread. */
 public final class FreeYazi extends WorldSavedData {
     static final int INTERVAL=40, BUDGET=128, THRESHOLD=5000, DECAY_STEPS=12000/INTERVAL;
+    static final int RANGE = 12, POINTS_PER_COMB = 2_000, POINTS_PER_BUNDLE = 8, STORAGE_PER_COMB = 131_072;
     private static final int[] DX={1,-1,0,0}, DZ={0,0,1,-1};
     private static final class Cell {
         long points;
@@ -33,6 +34,50 @@ public final class FreeYazi extends WorldSavedData {
         Cell cell=stock.get(key(x,z));
         return cell==null?0:cell.points;
     }
+
+    static int rate(int groups) {
+        return groups * POINTS_PER_COMB / POINTS_PER_BUNDLE * groups;
+    }
+
+    // Opposite corners of the plate array, in world blocks. Visit the footprint first, then each outer ring.
+    static int[] captureBand(int[] a, int[] end) {
+        int left = Math.min(a[0], end[0]) >> 4, right = Math.max(a[0], end[0]) >> 4;
+        int top = Math.min(a[2], end[2]) >> 4, bottom = Math.max(a[2], end[2]) >> 4;
+        int width = right - left + 1 + 2 * RANGE, depth = bottom - top + 1 + 2 * RANGE;
+        int[] cells = new int[width * depth * 2];
+        int cursor = 0;
+        for (int ring = 0; ring <= RANGE; ring++) {
+            for (int x = left - ring; x <= right + ring; x++) {
+                int step = ring == 0 || x == left - ring || x == right + ring ? 1 : bottom - top + 2 * ring;
+                for (int z = top - ring; z <= bottom + ring; z += step) {
+                    cells[cursor++] = x;
+                    cells[cursor++] = z;
+                }
+            }
+        }
+        return cells;
+    }
+
+    long inRange(int[] cells, long limit) {
+        long points = 0;
+        for (int i = 0; i < cells.length && points < limit; i += 2) {
+            points += Math.min(limit - points, amount(cells[i], cells[i + 1]));
+        }
+        return points;
+    }
+
+    // A bundle may straddle chunks. Quote and debit together on the server thread, never rounding up.
+    int capture(int[] cells, int groups, int room) {
+        if (groups <= 0 || room < groups) return 0;
+        int limit = Math.min(rate(groups), room) / groups * POINTS_PER_BUNDLE;
+        int bundles = (int)inRange(cells, limit) / POINTS_PER_BUNDLE;
+        int remaining = bundles * POINTS_PER_BUNDLE;
+        for (int i = 0; i < cells.length && remaining > 0; i += 2) {
+            remaining -= (int)extract(cells[i], cells[i + 1], remaining);
+        }
+        return bundles * groups;
+    }
+
     boolean released(String id){return released.contains(id);}
     void release(Erosion blast){
         if(!released.add(blast.id))return;

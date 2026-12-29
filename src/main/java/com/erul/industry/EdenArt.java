@@ -285,7 +285,7 @@ final class EdenArt {
         time=(now-START)*1e-9;
         begin();
         try{
-            crest(p.mode);
+            if(p.crestVisible())crest(p.mode);
             if(p.meterVisible()){
                 double progress=p.meter()*35;
                 for(int i=0;i<35;i++){

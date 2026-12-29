@@ -71,7 +71,10 @@ public final class OpticalPlan {
     private GTRecipe bundleRecipe;
     int residueNeeded, residueProduced, strandsProduced;
     OpticalPlan legacy;
-    Set<Station> stations() {
+    public int bioMinimum() { return bioMinimum; }
+    /** Shared GT source recipe, read only. */
+    public GTRecipe matrix() { return matrix; }
+    public Set<Station> stations() {
         EnumSet<Station> result=EnumSet.noneOf(Station.class);
         for(Map<Station,Integer> targets:demands.values()) result.addAll(targets.keySet());
         result.addAll(producer.values());

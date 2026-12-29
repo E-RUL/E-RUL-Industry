@@ -1,16 +1,13 @@
 package com.erul.industry.mixin;
 
-import com.tenkeitech.inventory.LongFluidStore;
-import com.tenkeitech.inventory.LongItemStore;
-import com.tenkeitech.machine.MTESuperCraftingInputME.PatternSlot;
+import appeng.api.networking.crafting.ICraftingPatternDetails;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.gen.Invoker;
 
-@Mixin(value = PatternSlot.class, remap = false)
+@Pseudo
+@Mixin(targets = "com.tenkeitech.machine.MTESuperCraftingInputME$PatternSlot", remap = false)
 public interface NacPatternSlotAccess {
-    @Accessor("itemInventory")
-    LongItemStore erulindustry$getOrderItems();
-
-    @Accessor("fluidInventory")
-    LongFluidStore erulindustry$getOrderFluids();
+    @Invoker("getPatternDetails")
+    ICraftingPatternDetails erulindustry$orderDetails();
 }

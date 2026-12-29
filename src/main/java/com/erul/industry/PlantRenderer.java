@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.client.renderer.entity.RenderManager;
 
 /** Render from server heartbeats. Interpolate reactor motion between confirmed server samples. */
@@ -26,6 +27,7 @@ final class PlantRenderer {
     private static final double TAU=2*PI;
     private static final class View {
         PlantSignal state;
+        CaptureField capture;
         int last;
         double previousAge, phaseBase;
         double age(double tick) {
@@ -48,9 +50,10 @@ final class PlantRenderer {
     }
     static void tick(Minecraft mc,int tick) {
         waves.removeIf(w->tick-w.start>240);
-        machines.removeIf(v->tick-v.last>26);
+        machines.removeIf(v -> tick - v.last > (v.capture == null ? 26 : PlantSignal.CAPTURE_INTERVAL * 2));
         for (PlantSignal msg;(msg=pending.poll())!=null;) {
             if (mc.field_71441_e==null || msg.dim!=mc.field_71441_e.field_73011_w.field_76574_g) continue;
+            if (msg.kind == 0 && (!msg.validCapture() || mc.field_71474_y.field_74362_aa >= 2)) continue;
             View view=null;
             for (View v:machines) {
                 PlantSignal s=v.state;
@@ -60,7 +63,13 @@ final class PlantRenderer {
                 if (machines.size()>=32) continue;
                 view=new View(); machines.add(view);
             }
-            if (view.state == null) {
+            if (msg.kind == 0) {
+                PlantSignal old = view.state;
+                if (old == null || old.lockX != msg.lockX || old.lockY != msg.lockY || old.lockZ != msg.lockZ
+                        || old.dx != msg.dx || old.dz != msg.dz || old.basis != msg.basis) {
+                    view.capture = new CaptureField(msg);
+                }
+            } else if (view.state == null) {
                 view.previousAge = msg.age;
             } else if (msg.age < view.state.age) {
                 // Keep the surface orientation at the seam, including a final and first packet in one tick.
@@ -81,19 +90,41 @@ final class PlantRenderer {
         try {
             glDisable(GL_LIGHTING); glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST); glDisable(GL_CULL_FACE);
             glEnable(GL_DEPTH_TEST); glDepthMask(false); glEnable(GL_BLEND);
+            Frustrum frustum = null;
+            int particles = Minecraft.func_71410_x().field_71474_y.field_74362_aa;
             for (View v:machines) {
                 PlantSignal s=v.state;
+                boolean sparse = particles == 1 || reduced;
+                double gain = min(1, (26 + v.last - t) / 14);
+                if (v.capture != null || s.kind == 5 || s.kind == 6) {
+                    if (particles >= 2) continue;
+                    if (frustum == null) {
+                        frustum = new Frustrum();
+                        frustum.func_78547_a(RenderManager.field_78725_b, RenderManager.field_78726_c, RenderManager.field_78723_d);
+                    }
+                    if (v.capture != null) {
+                        CaptureField field = v.capture;
+                        if (!frustum.func_78548_b(field.minX, field.minY, field.minZ, field.maxX, field.maxY, field.maxZ)) continue;
+                        double distance = hypot(hypot(field.centreX - RenderManager.field_78725_b,
+                            field.centreZ - RenderManager.field_78723_d), field.centreY - RenderManager.field_78726_c);
+                        sparse |= distance > 96;
+                        gain = captureGain(t - v.last, s.age, distance);
+                    } else if (!frustum.func_78548_b(s.x - 16, s.y - 1, s.z - 16,
+                            s.x + 16, s.y + UVLayout.top(s.kind == 5) + 2, s.z + 16)) continue;
+                    if (reduced) gain *= .55;
+                    if (gain <= .002) continue;
+                }
                 glPushMatrix();
                 try {
                     origin(s.x,s.y,s.z);
                     glRotated(toDegrees(atan2(-s.dz,s.dx)),0,1,0); glScaled(1,1,s.basis);
                     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
-                    double gain=min(1,(26+v.last-t)/14);
                     switch (s.kind) {
-                        case 0: dish(t,gain); break;
+                        case 0: dish(t, gain, v.capture, sparse); break;
                         case 1: reactor(t,gain,v); break;
                         case 2: siphon(t,gain,s.groups); break;
                         case 3: collider(t,gain); break;
+                        case 5: case 6: veil(t, gain, s, sparse); break;
                         case 4: magnet(t, gain, v.age(t), s.groups * .01, s.branch); break;
                     }
                 } finally { glPopMatrix(); }
@@ -106,21 +137,86 @@ final class PlantRenderer {
             }
         } finally { glPopAttrib(); }
     }
-    private static void dish(double t,double gain) {
-        for (int i=0;i<42;i++) {
-            double q=(t*.013+i*.618)%1, a=i*2.39, r=6+i%17;
-            double x=r*cos(a), y=r*sin(a), z=PlantLayout.bowl((int)(r*r))-1;
-            if (q<.5) z-=88*(1-q*2);
-            else if (q<.8) {
-                double k=(.8-q)/.3;
-                x*=k; y*=k; z=2+(z-2)*k;
-            } else {
-                double k=(q-.8)*5;
-                x=(i%2==0?17:-17)*k; y=((i&2)==0?16:-16)*k; z=3+21*k;
+    static double captureGain(double elapsed, int collected, double distance) {
+        int period = PlantSignal.CAPTURE_INTERVAL;
+        double load = min(1, collected / (double)SubspacePlant.COLLECT_RATE);
+        return sqrt(max(0, load)) * (1 - ramp(elapsed, period, period * 2)) * (1 - ramp(distance, 208, 256));
+    }
+
+    private static void dish(double t, double gain, CaptureField field, boolean sparse) {
+        beginDust();
+        aperture(t, gain, sparse);
+        double clock = t * .5 + abs(field.centreX + field.centreZ * .7);
+        for (int i = 0; i < field.rays.length; i++) {
+            int layer = i / 4;
+            if (sparse && (i & 1) != (layer & 1)) continue;
+            CaptureField.Path ray = field.rays[i];
+            double head = (clock + layer * 12) % CaptureField.END;
+            int hit = CaptureField.HIT;
+            double flare = 1 - ramp(abs(head - hit), 0, 2.4);
+            if (flare > 0) {
+                spark(3, ray.x[hit], ray.y[hit], ray.z[hit], 1.4 + 2 * flare, ICE, gain * flare * .75);
+                spark(0, ray.x[hit], ray.y[hit], ray.z[hit], 1.25, 0xfffaff, gain * flare);
             }
-            bead(x,36+y,z,.19,i%3==0?ICE:LILAC,gain*.8);
+            int color = layer == 1 ? ICE : 0xd8bcff;
+            pulse(ray, head, 7, color, gain, sparse);
+            if (head < 7) pulse(ray, head + CaptureField.END, 7, color, gain, sparse);
         }
-        bead(0,36,-.65,.92+.22*sin(t*.13),ICE,.45*gain);
+        // Each arriving bank lights the feed, then sends a pulse back down the four physical arms.
+        double phase = clock % 12;
+        double flash = 1 - ramp(min(phase, 12 - phase), 0, 1.8);
+        spark(3, 0, 36, CaptureField.FOCUS, 2.2 + 2.9 * flash, ICE, gain * (.29 + .55 * flash));
+        spark(0, 0, 36, CaptureField.FOCUS, 1.05 + 1.2 * flash, 0xfff4ff, gain * (.63 + .37 * flash));
+        spark(3, 0, 36, -.72, 1.25 + 1.7 * flash, ICE, gain * (.26 + .53 * flash));
+        for (CaptureField.Path arm : CaptureField.ARMS) {
+            pulse(arm, phase * 2.6, 7, 0xbca1ff, gain * .89, sparse);
+            if (sparse) continue;
+            for (int node = 5; node <= 23; node += 6) {
+                double glow = 1 - ramp(abs(node - phase * 2.6), 0, 4);
+                spark(0, arm.x[node], arm.y[node], arm.z[node], 1 + 1.12 * glow, ICE, gain * glow);
+            }
+        }
+        glEnd();
+        glDisable(GL_TEXTURE_2D);
+    }
+
+    // The wide, faint part of each strip follows the slope of the mirror. The lip stays narrow.
+    private static void aperture(double t, double gain, boolean sparse) {
+        int pieces = sparse ? 3 : 5;
+        for (int ring = sparse ? 1 : 0; ring < 4; ring += sparse ? 2 : 1) {
+            double r = 5.25 + 6 * ring;
+            double z = 39 - r * r / 36 - 1.6;
+            double direction = ring % 2 == 0 ? 1 : -1;
+            for (int sector = 0; sector < 8; sector++) {
+                double a = sector * PI / 4 + direction * (.16 * ring + .004 * t);
+                double glow = .5 + .5 * cos(.09 * t - ring * 1.13 + sector * 2.36);
+                for (int part = 0; part < pieces; part++) {
+                    double q = (part + .5) / pieces, angle = a + .56 * q;
+                    double x = cos(angle), y = sin(angle), half = r * .28 / pieces;
+                    double light = gain * sin(PI * q) * (.16 + .44 * glow);
+                    if (!sparse) quad(2, r*x, 36+r*y, z, -half*y, half*x, 0,
+                        2.5*x, 2.5*y, -2.5*r/18, 0x8960ff, light * .6);
+                    quad(2, r*x, 36+r*y, z, -half*y, half*x, 0,
+                        .48*x, .48*y, -.48*r/18, ring % 2 == 0 ? ICE : 0xd4baff, light);
+                }
+            }
+        }
+    }
+
+    private static void pulse(CaptureField.Path path, double head, int length, int color, double gain, boolean sparse) {
+        int first = max(0, (int)head - length), end = min(path.x.length - 1, (int)ceil(head));
+        for (int i = first; i < end; i++) {
+            double fraction = min(1, head - i);
+            double x = path.x[i], y = path.y[i], z = path.z[i];
+            double u = x + (path.x[i + 1] - x) * fraction;
+            double v = y + (path.y[i + 1] - y) * fraction;
+            double w = z + (path.z[i + 1] - z) * fraction;
+            double falloff = 1 - ramp(head - i - fraction, 0, length);
+            double light = gain * falloff * min(1, head);
+            if (!sparse) trail(2, x, y, z, u, v, w, 1.15 + .65 * falloff, color, light * .43);
+            trail(2, x, y, z, u, v, w, sparse ? .75 : .36, sparse ? color : 0xf4fcff, light * .92);
+            if (head <= i + 1) spark(0, u, v, w, sparse ? 1.28 : .92, color, light);
+        }
     }
     private static void vertex(int col, int row) {
         double u=col/112., v=row/56.;
@@ -440,7 +536,49 @@ final class PlantRenderer {
         glEnd();
         glDisable(GL_TEXTURE_2D);
     }
-    private static void magnet(double t, double gain, double age, double load, int mode) {
+    private static void veil(double t, double gain, PlantSignal s, boolean sparse) {
+        beginDust();
+        double light = gain * (.45 + .0055 * s.groups);
+        if (s.kind == 5) {
+            double height = UVLayout.CRYSTAL_Y - .5, depth = UVLayout.RESONATOR_Z;
+            trail(2, 0, height - 5.4, depth, 0, height + 5.4, depth, .65, ICE, light * .74);
+            for (int strand = 0; strand < 4; strand++) {
+                double hand = strand % 2 == 0 ? 1 : -1;
+                double phase = (t * .008 + strand * .25) % 1;
+                for (int step = 0; step < (sparse ? 5 : 11); step++) {
+                    double q = phase - step * .024;
+                    if (q < 0) continue;
+                    double angle = strand * PI / 2 + hand * (q * TAU + t * .023);
+                    double r = 1.15 + 2.12 * sin(q * PI);
+                    double x = r * cos(angle), z = depth + r * sin(angle), y = height + hand * (q - .5) * 10;
+                    double fade = light * sin(PI * q) * (1 - step / 11.);
+                    trail(2, x, y, z, r * cos(angle - hand * .16), y - hand * .24,
+                        depth + r * sin(angle - hand * .16), .36, LILAC, fade);
+                    if (step == 0) spark(0, x, y, z, .93, ICE, fade);
+                }
+            }
+            spark(3, 0, height, depth, 3.8, ICE, light * (.55 + .18 * sin(t * .1)));
+        } else {
+            double height = UVLayout.CHAMBER_Y, depth = UVLayout.INDUCER_Z;
+            int color = s.age == 1 ? 0xffcb79 : ICE;
+            int count = sparse ? 4 : 6 + s.branch;
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < count; i++) {
+                    double q = (t * .025 + i / (double)count) % 1, angle = i * 2.4 + side * t * .08;
+                    double x = side * 4.45 * (1 - q), r = .68 * (1 - q * q);
+                    double y = height + r * cos(angle), z = depth + r * sin(angle);
+                    trail(1, x, y, z, x + side * .65, y, z, .37, color, light * sin(q * PI));
+                    spark(0, x, y, z, .48, color, light * sin(q * PI));
+                }
+            }
+            spark(3, 0, height, depth, 1.95, color, light * (.69 + .18 * sin(t * .18)));
+        }
+        glEnd();
+        glDisable(GL_TEXTURE_2D);
+    }
+
+    private static void magnet(double t, double gain, double age, double load, int signal) {
+        int mode = signal & 31;
         int mint = 0x50ff71, lime = 0x53ff21;
         double radius = (.45 + .68 * sqrt(load) + (mode == 0 ? 0 : .26)) * gain;
         double seed = gain * (.35 + 3.3 * ramp(age, 0, 20));
@@ -475,9 +613,9 @@ final class PlantRenderer {
         }
         for (int i = 0; i < 80; i++) {
             double z = 10 + i * .67;
-            if (z >= end) break;
-            double next = min(end, z + .67), a = z * .73 - t * .46;
-            double r = radius * (1 + .09*sin(2*a) + .6*ramp(z,49,63));
+            if (z >= min(end,52)) break;
+            double next = min(min(end,52), z + .67), a = z * .73 - t * .46;
+            double r = radius * (1 + .09*sin(2*a)) * (1-ramp(z,49,52));
             trail(2,0,0,z,0,0,next,r*2.75,lime,.83*gain);
             trail(2,0,0,z,0,0,next,r*.68,0xffffff,gain);
             for (int side = -1; side <= 1; side += 2) {
@@ -486,7 +624,7 @@ final class PlantRenderer {
             }
         }
         for (int i = 0; i < 58; i++) {
-            double q = (i*.618 + t*.027) % 1, z = 11 + q*50;
+            double q = (i*.618 + t*.027) % 1, z = 11 + q*39;
             if (z > end) continue;
             double a = i*2.4 + q*5, r = radius * (1.2 + .3*sin(i));
             trail(1,r*cos(a),r*sin(a),z,r*cos(a-.14),r*sin(a-.14),z-1.9,.16,0xe1ffb7,gain);
@@ -504,17 +642,48 @@ final class PlantRenderer {
                     z+.38*sin((k+1)*5),.24,0xebffcb,gain*.8);
             }
         }
-        if (end > 51) for (int i=0; i<2; i++) {
-            double q = (t*.035 + i*.5)%1, z = 51 + q*12;
-            if (z > end) continue;
-            double r = 2 + 8*q;
-            for (int k=0; k<48; k++) {
-                double a=k*TAU/48, b=a+TAU/48;
-                trail(2,r*cos(a),r*sin(a),z,r*cos(b),r*sin(b),z,.91,mint,gain*(1-q));
+        if (end > 49) recovery(t, gain, end, load, signal >> 5);
+        glEnd();
+        glDisable(GL_TEXTURE_2D);
+    }
+
+    private static void recovery(double t, double gain, double end, double load, int stage) {
+        double intensity = gain * (.47 + .35*load + .06*stage);
+        for (int[] port : MagnetShape.PORTS) {
+            double angle = atan2(port[1],port[0]), reach = hypot(port[0],port[1])-.48;
+            for (int lane=0; lane<2; lane++) {
+                double x=0, y=0, z=49;
+                for (int k=1; k<=32; k++) {
+                    double q = k/32., depth = 49 + 12*q;
+                    if (depth > end) break;
+                    double a = angle + (1-q)*(2.3 + lane*.67 + .2*sin(t*.12+angle));
+                    double r = reach * pow(q,1.55);
+                    double u = r*cos(a), v = r*sin(a);
+                    double pulse = .64 + .34*cos(t*.52-22*q+angle);
+                    double light = intensity*(1-.52*q)*pulse;
+                    double width = (.34 + .78*load)*(1.3-.88*q);
+                    trail(2,x,y,z,u,v,depth,width,0x44ff91,light);
+                    trail(1,x,y,z,u,v,depth,width*.28,0xeaffeb,light);
+                    if (pulse > .93 && k%3 == 0) spark(0,u,v,depth,.46,0xd9ffbf,light);
+                    x=u; y=v; z=depth;
+                }
+                if (lane == 0) spark(3,x,y,z,1.7,0xd2ff99,intensity*ramp(end,59,61));
             }
         }
         glEnd();
         glDisable(GL_TEXTURE_2D);
+        // A translucent return surface between the six stream pairs.
+        glBegin(GL_QUADS);
+        for (int k=2; k<16; k++) for (int i=0; i<48; i++) {
+            for (int corner=0; corner<4; corner++) {
+                double q = (k + (corner>=2 ? 1 : 0))/16.;
+                double a = (i + (corner==1 || corner==2 ? 1 : 0))*TAU/48;
+                double r = 9.5*pow(q,1.47), z = 49+12*q;
+                double wave = .5+.5*cos(6*a+q*19-t*.23);
+                tint(0x31ffac, intensity*(.045+.19*wave*wave)*sin(PI*q)*ramp(end,z-1,z));
+                glVertex3d(r*cos(a),r*sin(a),z);
+            }
+        }
     }
 
     private static void aftermath(int radius,double t,boolean reduced) {

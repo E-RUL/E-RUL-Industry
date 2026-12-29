@@ -604,29 +604,11 @@ final class DispatchPanel {
     }
     private String hint() {
         if(tile.upgrades==null || tile.upgrades!=viewed) return "主机连接已变化";
-        if(!viewed.belongsTo(player.func_110124_au())) return "仅限机主";
         if(!feedback.isEmpty()) return feedback;
         if(bought(selected)) return selected==Node.WIRELESS?(tile.wireless()?"无线供电已接通":"无线供电已关闭"):"";
         if(selected==Node.THEFT && !eligible(selected)) return "前置    无线供电";
         if(!eligible(selected)) return selected==Node.WIRELESS?"三条支线满级后解锁":"前置    "+selected.branch.title+" "+"III".substring(0,selected.rank-1);
-        if(tile.busy()) return "本批结束后可升级";
-        return "材料来源    背包内所有 AE 物品盘";
-    }
-    private void action(Node n) {
-        // Separate widget IDs keep repeated clicks on one node from buying its successor.
-        b.widget(place(new ButtonWidget().setOnClick((click,w)->{
-            if(w.isClient() || page!=TREE || selected!=n || !tile.accessible(player)) return;
-            if(tile.upgrades==null || viewed!=tile.upgrades) { select(current()); return; }
-            if(!eligible(n)) return;
-            String result=tile.upgrade(player,n.branch,n.rank-1,viewed);
-            if(bought(n) && n!=Node.WIRELESS && n!=Node.THEFT) {
-                select(current());
-                for(Node candidate:Node.PATH)
-                    if(candidate.branch==n.branch && eligible(candidate)) select(candidate);
-            }
-            feedback=result;
-        }).setHoveredBackground(HIGHLIGHT).setBackground(IDrawable.EMPTY)
-            .setPos(10,224).setSize(68,19)).setEnabled(w->page==TREE && selected==n));
+        return "在天枢研发，进度全队共享";
     }
     private void tree() {
         title(TREE,()->"科研升级");
@@ -645,15 +627,14 @@ final class DispatchPanel {
         label(113,63,106,GOLD,()->selected.branch.effect(selected.rank));
         label(113,76,106,INK,this::cost);
         box(113,91,105,1,LINE);
-        label(113,93,106,MUTED,()->bought(selected)?"升级材料":"背包 AE 盘合计 / 需求");
+        label(113,93,106,MUTED,()->bought(selected)?"升级材料":"散料及 AE 盘 / 需求");
         for(int i=0;i<3;i++) material(107+27*i,i);
         box(113,189,105,1,LINE);
         text(113,191,105,25,MUTED,false,this::hint);
-        for(Node n:Node.PATH) action(n);
-        text(10,224,68,19,PanelCanvas.BUTTON,true,()->bought(selected)?"已解锁":!eligible(selected)?"未解锁":"确认升级");
+        text(10,224,68,19,GOLD,true,()->bought(selected)?"已解锁":"天枢研发");
         button(82,224,68,19,()->selected==Node.WIRELESS && tile.upgrades!=null && tile.upgrades.gridUnlocked()?
             (tile.wireless()?"切回有线":"接通无线"):"科研点",()->{
-            if(selected==Node.WIRELESS && tile.upgrades!=null && tile.upgrades.gridUnlocked()) feedback=tile.upgrade(player,null,0,viewed);
+            if(selected==Node.WIRELESS && tile.upgrades!=null && tile.upgrades.gridUnlocked()) feedback=tile.toggleGrid(player,viewed);
             else page=SCORES;
         });
         nav(2,"返回",HOME);

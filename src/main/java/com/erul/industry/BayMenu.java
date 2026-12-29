@@ -14,7 +14,8 @@ public final class BayMenu extends Container {
     final FaultList faults=new FaultList();
     static final int FLAGS=0,STATE=1,STAGE=2,SECONDS=3,CAP=4,USED=5,PROGRESS=6,TOTAL=7,
         BASE=8,RAGE=9,BONUS=10,DEMAND=11,INPUT=12,ACTIVITY=13,COOL=14,RECIPE=15,
-        BATCH_OUT=16,BATCH_MB=17,BATCH_LEVEL=18,NEXT_OUT=19,PORTS=20,DOCK=21,POWER=22,ACTIVE=23,CRYSTAL=24,RAMPANT=25,SERUM=26,METAL=27,STABLE=28,OFFSET=29;
+        BATCH_OUT=16,BATCH_MB=17,BATCH_LEVEL=18,NEXT_OUT=19,PORTS=20,DOCK=21,POWER=22,ACTIVE=23,CRYSTAL=24,RAMPANT=25,SERUM=26,METAL=27,STABLE=28,
+        POWER_HIGH=29,COST=30,COST_HIGH=31,OFFSET=32;
     static final int FORMED=1,ENABLED=2,LINK=4,READY=8,GUARD=16,DARK=32;
     final int[] data=new int[OFFSET+FaultList.SIZE];
     private long next;
@@ -97,13 +98,18 @@ public final class BayMenu extends Container {
         int dock=-1;
         if(t!=null)for(int i=0;i<4;i++)if(EdenModule.dock(t.getBaseMetaTileEntity(),i)==bay)dock=i;
         supplies(b.getWorld().func_82737_E());
-        return faults.append(flags,bay.status,stage,Ritual.seconds[stage],cap,live?bay.lanes:0,
+        long available=t==null?0:t.available(bay);
+        long cost=live?-bay.lEUt:0;
+        return faults.append(flags,bay.displayStatus(),stage,Ritual.seconds[stage],cap,live?bay.lanes:0,
             bay.mProgresstime,bay.mMaxProgresstime,bay.amount,bay.rage,Ritual.bonus,
             t==null?0:bay.demand(t),t==null?0:bay.input(t),bay.activity,bay.cooldown,bay.recipe,
             live?bay.batchYield:0,live?bay.batchFluid:0,live?bay.batchSignal:0,
             EdenBatch.yieldFor(bay.amount,bay.rage,cap,stage,Ritual.bonus),ports,dock,
-            t==null?0:(int)Math.min(Integer.MAX_VALUE,t.available(bay)),stock[0],stock[1],stock[2],stock[3],stock[4],stock[5]);
+            (int)available,stock[0],stock[1],stock[2],stock[3],stock[4],stock[5],
+            (int)(available>>>32),(int)cost,(int)(cost>>>32));
     }
+    long availablePower(){return (data[POWER]&0xffffffffL)|((long)data[POWER_HIGH]<<32);}
+    long batchPower(){return (data[COST]&0xffffffffL)|((long)data[COST_HIGH]<<32);}
     private void send(ICrafting l,int i,int v){
         l.func_71112_a(this,2*i,v&65535);l.func_71112_a(this,2*i+1,v>>>16);
     }

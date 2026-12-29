@@ -89,15 +89,14 @@ public final class DispatchTile extends TileEntity implements ISurvivalConstruct
         }
         return false;
     }
-    String upgrade(EntityPlayer player,NacUpgrades.Branch branch,int expected,NacUpgrades viewed) {
+    String toggleGrid(EntityPlayer player,NacUpgrades viewed) {
         if(field_145850_b.field_72995_K || !accessible(player)) return "距离过远";
         MTENanochipAssemblyComplex host=findHost();
         if(!owner(player,host) || viewed==null || viewed!=NacUpgrades.active(host) || !attached(host))
             return "主机未就绪或无权限";
         // An in-flight batch may be stalled by an empty wireless account.
         // Switching the supply only affects future draws from the same EU buffer.
-        if(branch!=null && !job.isEmpty()) return "加工中，升级锁定";
-        String result=branch==null?viewed.toggle(player.func_110124_au()):viewed.purchase(player,branch,expected);
+        String result=viewed.toggle(player.func_110124_au());
         OpticalLine.dirty(host);
         logEvent(result);
         return result;

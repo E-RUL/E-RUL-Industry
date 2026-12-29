@@ -102,6 +102,19 @@ abstract class IndustryScreen extends GuiContainer {
         g.drawString(s,px,py);
         if(size>9)g.drawString(s,px+.23f,py);
     }
+    void effectLabel(String text, IndustryInk effect, int x, int center, int width, float desired) {
+        if (text == null || text.isEmpty()) return;
+        icons.add(() -> {
+            net.minecraft.client.gui.FontRenderer font = field_146297_k.field_71466_p;
+            float scale = Math.min(desired / font.field_78288_b, width / (float)Math.max(1, font.func_78256_a(text)));
+            GL11.glPushMatrix();
+            try {
+                GL11.glTranslatef(x, center - font.field_78288_b * scale / 2, 0);
+                GL11.glScalef(scale, scale, 1);
+                font.func_78276_b(effect.format(text), 0, 0, 0xffffffff);
+            } finally { GL11.glPopMatrix(); }
+        });
+    }
     void text(String s,int x,int y,int w,Color c){label(s,x,y,w,8.6,c,0);}
     void pair(String a,String b,int x,int y,int w,Color c){
         text(a,x,y,w*45/100,soft);label(b,x+w*45/100,y,w-w*45/100,8.7,c,2);
@@ -163,6 +176,7 @@ abstract class IndustryScreen extends GuiContainer {
     int view(){return page;}
     double meter(){return progress;}
     boolean meterVisible(){return true;}
+    boolean crestVisible(){return true;}
     private void paint(Graphics2D gg){
         paints++;g=gg;prepare(g);palette();hints.clear();messages.clear();heroKind=-1;icons.clear();regions.clear();clicks.clear();
         int[] x={0,8,W-16,W-12,W-1,W-1,W-9,14,10,0};

@@ -1,36 +1,7 @@
 // Original 64x64 inventory sprites. Node 22+, no dependencies.
-const fs = require('node:fs'), path = require('node:path'), z = require('node:zlib');
+const fs = require('node:fs'), path = require('node:path');
+const png = require('./png.cjs');
 const dest=path.resolve(__dirname,'../src/main/resources/assets/erulindustry/textures');
-const word=x=>{const b=Buffer.alloc(4);b.writeUInt32BE(x>>>0);return b};
-function chunk(name,b){const d=Buffer.concat([Buffer.from(name),b]);return Buffer.concat([word(b.length),d,word(z.crc32(d))])}
-function png(w,h,at){const raw=Buffer.alloc(h*(4*w+1));for(let y=0;y<h;y++)for(let x=0;x<w;x++){
- const c=at(x,y);if(c!=null)raw.writeUInt32BE((c*256+255)>>>0,y*(w*4+1)+x*4+1)}
- return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',Buffer.concat([word(w),word(h),Buffer.from([8,6,0,0,0])])),chunk('IDAT',z.deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))])}
-// Eyes blink in independent groups on a 32x32 grid over the 16x16 serum.
-// Stages are fully open, half closed and closed. Offsets wrap the edges of the tile.
-const eyes = [
- ['..DDD..','.DIIID.','DIWXHID','.DIXID.','..DDD..'],
- ['.......','.DDDDD.','DIIXHID','.DDDDD.','.......'],
- ['.......','.......','.DDDDD.','.......','.......']
-];
-const placements = [[4,4,0],[16,3,2],[26,7,3],[10,13,1],[21,17,0],[4,20,3],[13,25,2],[26,27,1]];
-const timing=[13,2,2,2,8,2,2,2,17,2,2,2,6,2,2,2];
-function serum(dir,rows){
- const frames=timing.map((_,i)=>{
-  const cells=Array.from({length:32},(_,y)=>Array.from({length:32},(_,x)=>rows[y>>1][x>>1]));
-  for(const [cx,cy,group] of placements){
-   const stage=group===Math.floor(i/4)?[0,1,2,1][i%4]:0;
-   eyes[stage].forEach((row,y)=>[...row].forEach((c,x)=>{
-    if(c!=='.')cells[(cy+y+30)%32][(cx+x+29)%32]=c;
-   }));
-  }
-  return cells;
- });
- fs.writeFileSync(path.join(dir,'primal_serum.png'),png(64,64*frames.length,(x,y)=>
-   parseInt(palette[frames[y>>6][(y%64)>>1][x>>1]],16)));
- const meta={animation:{frames:timing.map((time,index)=>({index,time}))}};
- fs.writeFileSync(path.join(dir,'primal_serum.png.mcmeta'),JSON.stringify(meta,null,2)+'\n');
-}
 // Each character is one pixel. Export at 4x with no antialiasing.
 const palette = {
  D:'60212e', I:'f3ac87', X:'351d29', k:'434347', S:'757578', L:'b9bbbd', W:'f3f4f3', s:'62646a',
@@ -68,9 +39,8 @@ for(const sprite of src.split('@').slice(1)) {
   if(row.length>16||fluid&&row.length!==16)throw Error(name+' width: '+row);
   for(const c of row)if(!(c in colors)&&(c!=='.'||fluid))throw Error(name+' color '+c);
  }
- const dir=path.join(dest,fluid?'blocks':'items');fs.mkdirSync(dir,{recursive:true});
- if(name==='yarong_composite')continue; // Approved native 16px PNG supersedes this legacy draft.
- if(name==='primal_serum'){serum(dir,rows);continue;}
+ if(fluid || name==='yarong_composite')continue; // Native 16px fluids are exported by fluid-art.cjs.
+ const dir=path.join(dest,'items');fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,name+'.png'),png(64,64,(x,y)=>{
   const hex=colors[rows[y>>2]?.[x>>2]];
   return hex?parseInt(hex,16):null;

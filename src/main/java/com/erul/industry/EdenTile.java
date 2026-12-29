@@ -23,7 +23,8 @@ public final class EdenTile extends IndustryController<EdenTile> implements ISur
     public static ItemStack controller;
     static final int[] thresholds={0,512,8192,65536};
     static final String[] INFO={"等待检查","等待母本","等待模块接入","稳定剂不足","成长阶段不足","供电不足",
-        "等待投料","输出空间不足","生产中","异常增殖","检查主体结构","检查模块仓室","需要 UEV 能源仓","抑制信号偏离","失控冷却","已关机"};
+        "等待投料","输出空间不足","生产中","异常增殖","检查主体结构","检查模块仓室","需要 UEV 能源仓","抑制信号偏离","失控冷却","已关机",
+        "主控需要 UMV 能源仓"};
     static String statusText(int i) { return i < 0 ? "空机位" : i < INFO.length ? INFO[i] : "待机"; }
     @Override protected String shortStatus() {
         if (!mMachine) return statusText(status >= 10 ? status : 10);
@@ -101,6 +102,7 @@ public final class EdenTile extends IndustryController<EdenTile> implements ISur
             .addStructureInfo("输入总线按目标补母本，状态检测仓正面输出红石，均可替换白金外壳。")
             .addStructureInfo("母本上限 8192 团，有母本时每台模块基础 1 并行，每 128 团再加 1。")
             .addStructureInfo("累计增殖 "+thresholds[1]+" / "+thresholds[2]+" / "+thresholds[3]+" 团解锁基础分化、高级分化与全额产出。")
+            .addStructureInfo("犽戎合金强化体需要至少一只 UMV 或更高等级的能源仓。")
             .addEnergyHatch("UEV+ / "+where,1)
             .toolTipFinisher();
     }
@@ -154,11 +156,18 @@ public final class EdenTile extends IndustryController<EdenTile> implements ISur
         EdenModule m=(EdenModule)t;
         return m.isValid() && m.parent()==this?m:null;
     }
+    boolean supportsReinforcement(){
+        // GT's getMaxInputVoltage() sums all hatches. Reinforcement requires an actual UMV hatch.
+        for(MTEHatch h:getExoticAndNormalEnergyHatchList())if(h.mTier>=12 && h.isValid())return true;
+        return false;
+    }
     long available(EdenModule requester){
         long n=getMaxInputEu();
         for(int i=0;i<4;i++){
             EdenModule m=child(i);
-            if(m!=null && m!=requester && m.mMachine && m.mMaxProgresstime>0 && m.getBaseMetaTileEntity().isAllowedToWork())
+            // A suspended UMV batch cannot draw power from a lower-tier controller.
+            if(m!=null && m!=requester && m.mMachine && m.mMaxProgresstime>0
+                    && m.getBaseMetaTileEntity().isAllowedToWork() && m.hasRequiredHatch(this))
                 n=Math.max(0,n+Math.min(0,m.lEUt));
         }
         return Math.min(n,energy());
@@ -190,7 +199,7 @@ public final class EdenTile extends IndustryController<EdenTile> implements ISur
             boolean enabled=m.mMachine && m.getBaseMetaTileEntity().isAllowedToWork();
             docks|=(!m.mMachine?3:m.grow?1:2)<<(i*2);
             if(!ready())continue;
-            if(displayStatus==2 || displayStatus==6)displayStatus=!m.mMachine?11:!enabled?0:m.status;
+            if(displayStatus==2 || displayStatus==6)displayStatus=!m.mMachine?11:!enabled?0:m.displayStatus();
             if(enabled && m.mMaxProgresstime>0 && progressLeft==0){
                 progressLeft=m.mMaxProgresstime-m.mProgresstime;progressTotal=m.mMaxProgresstime;
             }

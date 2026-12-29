@@ -1,13 +1,16 @@
 package com.erul.industry;
 
 import static com.erul.industry.Industry.Part.*;
+import static com.erul.industry.IndustryAssembly.*;
 import static gregtech.api.enums.ItemList.*;
 import static gregtech.api.enums.Materials.*;
 import static gregtech.api.enums.TierEU.*;
 
 import WayofTime.alchemicalWizardry.ModBlocks;
 import bartworks.API.recipe.BartWorksRecipeMaps;
+import com.dreammaster.item.NHItemList;
 import gregtech.api.enums.GTValues;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
 import gregtech.api.util.GTRecipe;
@@ -77,17 +80,26 @@ final class BloodsteelRecipes {
         ItemStack stem = PRIMAL_STEM_CELL.stack();
         stem.field_77994_a = 8;
         added("stem", GTValues.RA.stdBuilder()
-            .itemInputs(Circuit_Chip_Stemcell.get(16), PlasmaMembrane.get(8))
-            .fluidInputs(new FluidStack(Industry.SERUM,1000), UUMatter.getFluid(100))
+            .itemInputs(Circuit_Chip_Stemcell.get(16), PlasmaMembrane.get(8), Circuit_Chip_Biocell.get(4),
+                MysteriousCrystal.getDust(2))
+            .fluidInputs(new FluidStack(Industry.SERUM,1000), UUMatter.getFluid(100), BioMediumSterilized.getFluid(1000))
             .itemOutputs(stem).duration(300).eut(RECIPE_UEV)
             .addTo(RecipeMaps.multiblockChemicalReactorRecipes));
 
         added("frame", GTValues.RA.stdBuilder()
             .itemInputs(Casing_UEV.get(1), NaquadahAlloy.getPlates(8), Europium.getPlates(4),
-                new ItemStack(ModBlocks.ritualStone, 4, 0))
+                new ItemStack(ModBlocks.ritualStone, 4, 0), Platinum.getPlates(8), DeepSpace.part(1, OrePrefixes.screw, 32))
             .fluidInputs(Polybenzimidazole.getMolten(1152))
             .itemOutputs(new ItemStack(MatrixBlocks.FRAME, 16))
             .duration(200).eut(RECIPE_UEV).addTo(RecipeMaps.assemblerRecipes));
-        // Controller crafting is reserved for the pack author's recipe.
+        // The first activation must be possible before any living bloodsteel is available.
+        line(MatrixBlocks.CONTROLLER.func_77946_l(), PRIMAL_STEM_CELL.stack(), RECIPE_UEV, 900, 64, 360,
+            new FluidStack[]{solder(1728), DeepSpace.molten(2, 1152), BioMediumSterilized.getFluid(4000),
+                EdenRecipes.serum(500)},
+            Hull_UIV.get(1), Field_Generator_UEV.get(2), Electric_Pump_UEV.get(4), Emitter_UEV.get(4),
+            Sensor_UEV.get(2), NHItemList.CircuitUEV.get(4), Circuit_Bioprocessor.get(4),
+            Circuit_Board_Bio.get(4), PlasmaMembrane.get(16), metal("wireGt01SuperconductorUEV", 16),
+            metal("ringInfinity", 8), metal("plateTritanium", 16), new ItemStack(MatrixBlocks.FRAME, 16),
+            new ItemStack(WayofTime.alchemicalWizardry.ModItems.demonicSlate, 8));
     }
 }

@@ -104,7 +104,12 @@ public final class EdenModule extends IndustryController<EdenModule> implements 
         }
         super.onPostTick(b,tick);
     }
-    boolean dark,failed;
+    boolean dark,failed,needsUmv;
+    boolean hasRequiredHatch(EdenTile tree){
+        return grow || recipe!=EdenRecipes.YARONG_BRANCH || tree.supportsReinforcement();
+    }
+    // Preserve status 5 for redstone power alarms while giving both panels the specific cause.
+    int displayStatus(){return status==5 && needsUmv?16:status;}
     long lastWork=-100;
     static void register(){
         for(int id=GROW;id<=BRANCH;id++)if(gregtech.api.GregTechAPI.METATILEENTITIES[id]!=null)
@@ -143,7 +148,7 @@ public final class EdenModule extends IndustryController<EdenModule> implements 
         EdenTile tree = parent();
         if (tree == null) return "未连接主控";
         if (!tree.ready()) return tree.seeds() == 0 ? "缺少母本" : "主控未就绪";
-        return cooldown > 0 ? "失控冷却" : EdenTile.statusText(status);
+        return cooldown > 0 ? "失控冷却" : EdenTile.statusText(displayStatus());
     }
     String missing(){
         return (mInputBusses.isEmpty()?" 输入总线":"")+(mOutputBusses.isEmpty()?" 输出总线":"")+(mInputHatches.isEmpty()?" 流体输入仓":"");
@@ -186,7 +191,8 @@ public final class EdenModule extends IndustryController<EdenModule> implements 
             .addStructureInfo("沿总控绿线外退 6 或 12 格。")
             .addStructureInfo("向左或右 3 格，在橙色标记上放模块主机。")
             .addStructureInfo("总控供电与保种，物料接本模块。白金外壳可换状态检测仓。")
-            .addStructureInfo(grow ? "原液、熔融基底和稳定剂分仓接入。抑制信号接主机右邻外壳正面。" : "干细胞团接本模块输入总线。")
+            .addStructureInfo(grow ? "原液、熔融基底和稳定剂分仓接入。抑制信号接主机右邻外壳正面。"
+                : "强化分化从成熟期开放。主控接 UMV 及以上能源仓，熔融哈尔接本模块。")
             .addInputBus(where,1).addOutputBus(where,1).addInputHatch(where,1).toolTipFinisher();
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity b,ForgeDirection side,ForgeDirection face,int color,boolean active,boolean redstone){
@@ -222,7 +228,7 @@ public final class EdenModule extends IndustryController<EdenModule> implements 
     boolean space(ItemStack[] out){return out==null || out.length==0 || canOutputAll(out);}
     CheckRecipeResult waitFor(int code){status=code;return code==7?ITEM_OUTPUT_FULL:NO_RECIPE;}
     @Override public CheckRecipeResult checkProcessing(){
-        pending=lanes=damage=0;recipe=-1;dark=failed=false;
+        pending=lanes=damage=0;recipe=-1;dark=failed=needsUmv=false;
         if(cooldown>0)return waitFor(14);
         EdenTile p=parent();
         if(p==null || !p.ready())return waitFor(1);
@@ -233,7 +239,8 @@ public final class EdenModule extends IndustryController<EdenModule> implements 
         EdenTile p=parent();
         if(p==null || !p.ready() || !getBaseMetaTileEntity().isAllowedToWork()){status=1;return false;}
         if(mProgresstime+1>=mMaxProgresstime && !space(mOutputItems)){status=7;return false;}
-        if(!p.draw(-lEUt)){status=5;return false;}
+        needsUmv=!hasRequiredHatch(p);
+        if(needsUmv || !p.draw(-lEUt)){status=5;return false;}
         lastWork=p.now();status=failed?9:8;
         return true;
     }

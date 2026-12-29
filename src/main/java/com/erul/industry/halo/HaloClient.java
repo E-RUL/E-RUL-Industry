@@ -576,8 +576,8 @@ public final class HaloClient {
                 String text=c.ability.label+(state?"已开启":"已关闭");
                 if (state && c.ability==TELEPORT)
                     text+=teleport.func_151463_i()==0?" · 请在控制设置绑定「传送至目标上方」":" · 传送键优先旅行锚，潜行只沿视线传送";
-                if (state && c.ability==CATALYST && HaloRecipes.markerItem()==null)
-                    text+=" · 未找到超级样板总成的催化剂标记，按原配方处理";
+                if (state && c.ability==CATALYST)
+                    text+=HaloRecipes.markerItem() instanceof HaloMarker?" · 经纬标记":" · 经纬与 TT 共用标记";
                 if (state && (c.ability==STORE || c.ability==SUPPLY) && !cfg.aeBound)
                     text+=" · ME 未绑定，请在采收或建造页点击绑定";
                 for (Ability a:Ability.ALL) if (a!=c.ability && (prior&a.bit())!=0 && !cfg.on(a)) text+=" · 已关闭"+a.label;

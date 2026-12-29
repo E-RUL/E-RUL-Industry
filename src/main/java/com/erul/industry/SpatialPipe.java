@@ -60,7 +60,7 @@ public final class SpatialPipe extends MetaPipeEntity {
         if (to.getCoverAtSide(face).isValid()) return null;
         Object machine = to.getMetaTileEntity();
         if (machine instanceof SpatialPipe) return to;
-        if (machine instanceof VoidHatch && to.getFrontFacing() == face) return to;
+        if (machine instanceof VoidHatch && !(machine instanceof WirelessVoidHatch) && to.getFrontFacing() == face) return to;
         return null;
     }
 

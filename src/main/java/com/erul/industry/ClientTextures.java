@@ -21,11 +21,13 @@ public final class ClientTextures {
     public void tooltip(net.minecraftforge.event.entity.player.ItemTooltipEvent event) {
         int units = WildfireFlight.units(gregtech.api.util.GTUtility.getFluidFromDisplayStack(event.itemStack));
         if (units > 0) {
+            IndustryInk.WILDFIRE.title(event);
             event.toolTip.add("§a" + net.minecraft.util.StatCollector.func_74837_a("erulindustry.flight.units", units));
             return;
         }
         if (event.itemStack.func_77973_b() != gtnhlanth.common.register.LanthItemList.PARTICLE_ITEM
                 || event.itemStack.func_77960_j() != BeamTransport.YAZI.getId() || event.toolTip.isEmpty()) return;
+        IndustryInk.VOID.title(event);
         event.toolTip.subList(1, event.toolTip.size()).clear();
         event.toolTip.add("§dΨ · 未分类基本粒子");
         event.toolTip.add("静止质量 无法测定 · 电荷 观测结果不一致");
@@ -45,6 +47,9 @@ public final class ClientTextures {
         for (net.minecraftforge.fluids.Fluid fluid : Industry.WILDFIRE) {
             String sprite = fluid.getName().substring(Industry.ID.length() + 1);
             fluid.setIcons(event.map.func_94245_a(Industry.ID + ":" + sprite));
+        }
+        for (WildfireIntermediate stream : WildfireIntermediate.values()) {
+            stream.fluid.setIcons(event.map.func_94245_a(Industry.ID + ":" + stream.sprite));
         }
     }
 }

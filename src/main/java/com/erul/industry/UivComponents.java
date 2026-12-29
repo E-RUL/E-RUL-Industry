@@ -13,7 +13,9 @@ import com.erul.industry.Industry.Part;
 import goodgenerator.loader.Loaders;
 import gregtech.api.enums.GTValues;
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.OrePrefixes;
 import gregtech.api.util.AssemblyLineUtils;
+import gregtech.api.util.GTOreDictUnificator;
 import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipe.RecipeAssemblyLine;
 import gregtech.api.util.GTUtility;
@@ -26,25 +28,31 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** GTNH 2.9.3. Read the original inputs before pack-wide duration overrides. */
 enum UivComponents {
-    MOTOR(Electric_Motor_UIV,1,-1,MUSCLE_BUNDLE,2),
-    PISTON(Electric_Piston_UIV,2,-1,BONE_PLATE,2),
-    PUMP(Electric_Pump_UIV,3,-1,MEMBRANE,4),
-    ARM(Robot_Arm_UIV,4,5,LIVING_BED,1),
-    BELT(Conveyor_Module_UIV,5,-1,MUSCLE_BUNDLE,2),
-    EMITTER(Emitter_UIV,6,4,SPIRIT_VESSEL,2),
-    SENSOR(Sensor_UIV,7,4,NEURAL_MESH,2),
-    FIELD(Field_Generator_UIV,8,4,RITUAL_CONDUIT,2);
+    MOTOR(Electric_Motor_UIV,1,-1,MUSCLE_BUNDLE,2,"ringOsmiridium",1,OrePrefixes.stickLong),
+    PISTON(Electric_Piston_UIV,2,-1,BONE_PLATE,2,"stickLongTritanium",2,OrePrefixes.spring),
+    PUMP(Electric_Pump_UIV,3,-1,MEMBRANE,4,"foilPolytetrafluoroethylene",2,OrePrefixes.ring),
+    ARM(Robot_Arm_UIV,4,5,LIVING_BED,1,"ringTranscendentMetal",3,OrePrefixes.gearGtSmall),
+    BELT(Conveyor_Module_UIV,5,-1,MUSCLE_BUNDLE,2,"foilPolybenzimidazole",1,OrePrefixes.springSmall),
+    EMITTER(Emitter_UIV,6,4,SPIRIT_VESSEL,2,"wireFineElectrumFlux",3,OrePrefixes.ring),
+    SENSOR(Sensor_UIV,7,4,NEURAL_MESH,2,"foilOsmiridium",3,OrePrefixes.foil),
+    FIELD(Field_Generator_UIV,8,4,RITUAL_CONDUIT,2,"ringInfinity",2,OrePrefixes.plate);
 
     final ItemList output;
     final int mode, firstCircuit, amount;
     final Part organ;
+    final String fitting;
+    final int alloy;
+    final OrePrefixes form;
 
-    UivComponents(ItemList output,int mode,int firstCircuit,Part organ,int amount) {
+    UivComponents(ItemList output,int mode,int firstCircuit,Part organ,int amount,String fitting,int alloy,OrePrefixes form) {
         this.output=output;
         this.mode=mode;
         this.firstCircuit=firstCircuit;
         this.organ=organ;
         this.amount=amount;
+        this.fitting=fitting;
+        this.alloy=alloy;
+        this.form=form;
     }
 
     static void register() {
@@ -111,6 +119,9 @@ enum UivComponents {
             result.add(stack(tier,bulk ? (this==ARM ? 24 : 48) : 1));
             if (this==ARM) result.add(stack(BLOODSTEEL_CIRCUIT_UEV,bulk ? 64 : 3));
         }
+        // CoAL builds 64 units at the GT bulk rate of 48 sets of fittings.
+        result.add(GTOreDictUnificator.get(fitting,bulk ? 48 : 1));
+        result.add(DeepSpace.part(alloy,form,bulk ? 48 : 1));
         result.add(stack(organ,bulk ? (this==ARM ? 32 : 64) : amount));
         if (this==ARM) result.add(stack(MUSCLE_BUNDLE,bulk ? 64 : 2));
         if (this==BELT) result.add(stack(MEMBRANE,bulk ? 64 : 2));

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 public final class FlightMixins implements ILateMixinLoader, IMixinConfigPlugin {
     @Override public String getMixinConfig() { return "mixins.erulindustry.flight.json"; }
     @Override public List<String> getMixins(Set<String> mods) {
-        return Arrays.asList("FuelLoader", "CargoFuel", "RocketExhaust", "ChemicalEngine", "RocketEngine");
+        return Arrays.asList("FuelLoader", "CargoFuel", "RocketExhaust", "ChemicalEngine", "RocketEngine", "StarMiningMixin");
     }
     @Override public void onLoad(String name) {}
     @Override public String getRefMapperConfig() { return null; }

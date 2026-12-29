@@ -22,7 +22,7 @@ import gtnhlanth.common.hatch.MTEHatchInputBeamline;
 import gtnhlanth.common.hatch.MTEHatchOutputBeamline;
 import java.util.Collections;
 import java.util.List;
-import java.util.function.Predicate;
+
 import java.util.Arrays;
 import net.minecraft.item.ItemStack;
 import net.minecraft.world.World;
@@ -52,10 +52,10 @@ final class PlantStructure {
 
     static String panelHint(Kind k) {
         switch (k) {
-            case DISH: return "虚能输出仓 ≥1、UIV+ 能源仓 ≥1（含多安/激光）、维护仓";
-            case REACTOR: return "虚能输入仓 ≥1、流体输入仓 ≥1、UIV+ 动力仓恰好 1（含充能/鸿蒙无线）、维护仓";
+            case DISH: return "虚能输出仓 ≥1（有线或无线）、UIV+ 能源仓 ≥1（含多安/激光）、维护仓";
+            case REACTOR: return "虚能输入仓 ≥1（有线或无线）、流体输入仓 ≥1、UIV+ 动力仓恰好 1（含充能/鸿蒙无线）、维护仓";
             case SIPHON: return "束流输出仓 ≥1、UIV+ 能源仓 ≥1（含多安/激光）、维护仓";
-            default: return "输入总线 ≥1、UIV+ 能源仓 ≥1（含多安/激光）、输出总线或束流输出仓 ≥1、束流输入仓、流体输入仓、维护仓";
+            default: return "输入总线、UIV+ 能源仓 ≥1（含多安/激光）、流体输出仓或束流输出仓 ≥1、束流输入仓、流体输入仓、维护仓";
         }
     }
 
@@ -63,7 +63,7 @@ final class PlantStructure {
         int id = stack.func_77960_j();
         if (id < 0 || id >= GregTechAPI.METATILEENTITIES.length) return false;
         IMetaTileEntity part = GregTechAPI.METATILEENTITIES[id];
-        if (part instanceof VoidHatch) return ((VoidHatch)part).output == (kind == DISH);
+        if (part instanceof VoidHatch) return kind == (((VoidHatch)part).output ? DISH : REACTOR);
         if (part instanceof MTEHatchDynamo || Energy.matchesHatch(part) || ExoticEnergy.matchesHatch(part))
             return part instanceof MTEHatch && ((MTEHatch)part).mTier >= PulseTile.MIN_TIER;
         return true;
@@ -76,13 +76,10 @@ final class PlantStructure {
             case REACTOR: h.atLeast(Port.VOID_IN, InputHatch, ExoticDynamo.or(Dynamo), Maintenance); break;
             case SIPHON: h.atLeast(Port.BEAM_OUT, Energy.or(ExoticEnergy), Maintenance); break;
             case ACCELERATOR:
-                h.atLeast(Port.BEAM_IN, Port.BEAM_OUT, InputBus, OutputBus, InputHatch, Energy.or(ExoticEnergy), Maintenance);
+                h.atLeast(Port.BEAM_IN, Port.BEAM_OUT, InputBus, OutputBus, OutputHatch, InputHatch, Energy.or(ExoticEnergy), Maintenance);
                 break;
         }
-        // BlockRenderer enables GT's hatch channel for the creative dummy. Preview the casing fallback
-        // while retaining the real enumerable hatch element, dot and tooltip for this exact position.
-        Predicate<? super SubspacePlant> complete = h.getReject();
-        h.shouldReject(plant -> plant.preview || complete.test(plant));
+        IndustryController.previewCasing(h);
         h.hatchItemFilterAnd(plant -> item -> eligible(kind,item));
         return h.casingIndex(PulseTile.skin).hint(1).hint(() -> panelHint(kind)).buildAndChain(SubspaceBlocks.STOCK,0);
     }
@@ -172,23 +169,27 @@ final class PlantStructure {
             case DISH:
                 tip.addStructureInfo("碟轴对准同维度已加载裂隙，允许偏转 ±45°。")
                     .addStructureInfo("距环心最远 640 格。")
-                    .addStructureInfo("接 UIV+ 能源仓、虚能输出仓，经空间管道送往反应堆。");
+                    .addStructureInfo("接 UIV+ 能源仓，虚能输出仓正面接空间管道。")
+                    .addStructureInfo("也可安装 UMV 无线虚能输出仓，绑定反应堆的无线输入仓。");
                 break;
             case REACTOR:
-                tip.addStructureInfo("空间管道接虚能输入仓，氢气接流体输入仓。")
+                tip.addStructureInfo("虚能输入仓正面接空间管道，或安装 UMV 无线虚能输入仓。")
+                    .addStructureInfo("氢气接流体输入仓。")
                     .addStructureInfo("装一只 UIV+ 动力仓，普通仓接负载。")
                     .addStructureInfo("充能、鸿蒙无线动力仓需绑定所有者。");
                 break;
             case SIPHON:
                 tip.addStructureInfo("沿后方扩建，每组加深 8 格。预览 1～10 档对应 3～12 组。")
                     .addStructureInfo("建造时手持 3～12 个投影器，数量等于组数。")
-                    .addStructureInfo("采集范围从捕获板向外延伸 4 区块。")
+                    .addStructureInfo("捕获板向外延伸 12 区块，每组吸取上限 2,000 点/秒。")
+                    .addStructureInfo("每 8 点转为与组数相同的 Ψ，每组缓存 131,072 Ψ。")
                     .addStructureInfo("接 UIV+ 能源仓和束流输出仓，可先蓄积再接下游。")
                     .addStructureInfo("束流仓正面相对，用 GT 束流管直连，间距至多 129 格。");
                 break;
             case ACCELERATOR:
-                tip.addStructureInfo("中央与两环均可换仓。接 UIV+ 能源仓和输入总线。")
-                    .addStructureInfo("液态靶材接流体输入仓。制锭接束流输入仓和输出总线。")
+                tip.addStructureInfo("中央与两环均可换仓。接 UIV+ 能源仓，固体靶材和电路接输入总线。")
+                    .addStructureInfo("液体接输入仓。熔融金属接 Ψ 束流输入仓和流体输出仓。")
+                    .addStructureInfo("主机缓存 65,536 Ψ，装满后余量保留在束流仓。")
                     .addStructureInfo("粒子直出接束流输出仓，沿正面用 GT 束流管直连。");
                 break;
         }

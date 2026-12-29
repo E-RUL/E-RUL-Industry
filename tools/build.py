@@ -38,9 +38,25 @@ faces += ['nac_dispatch'+suffix for suffix in ('','_side','_top','_rear','_base'
 faces += [name+'_front'+suffix for name in 'pulse stabilizer dish reactor siphon mobius resonator inducer magnet'.split()
           for suffix in ('', '_active')]
 faces += ['magnet_'+str(i) for i in range(12)]
+faces += ['recovery_'+str(i) for i in range(5)]
 wildfire = 'wildfire_crude wildfire_refined wildfire_fuel wildfire_low wildfire_high wildfire_full wildfire_assimilated_crude wildfire_assimilated_refined wildfire_assimilated_fuel'.split()
+wildfire += ['wildfire_' + key for key in ('slurry activated culture filtrate hydrogenated heavy light reformate blend '
+                                         'igniter promoter concentrate chilled').split()]
 fluid_sprites = ['primal_serum', 'stabilizer', 'bound_yazi', 'hes_plasma', 'aus_plasma'] + wildfire
 fluids = ['primal_serum', 'stabilizer', 'bound_yazi', 'plasma.hes', 'plasma.aus'] + wildfire
+alloys = ['z1', 'z2', 'z3']
+metals = alloys + ['veyr', 'dorn', 'nyth', 'myr', 'helion']
+fluids.append('hes_trifluoride')
+metal_labels = ['erulindustry.material.cooling']
+metal_items = {key+'_'+form for key in metals if key not in alloys for form in ('ingot', 'plate')}
+metal_fluids = {'hes_trifluoride'} | {key+'_molten' for key in metals}
+for key in metals:
+    gt_name = 'deepspace'+key if key in alloys else key
+    metal_labels.extend(['erulindustry.material.'+key, 'Material.'+gt_name, 'fluid.molten.'+gt_name])
+for directory, keys in [('items', metal_items), ('blocks', metal_fluids)]:
+    folder = assets/'textures'/directory/'metals'
+    if {icon.stem for icon in folder.glob('*.png')} != keys:
+        raise ValueError('Unexpected metal textures in ' + directory)
 if not items or len(items)!=len(set(items)):
     raise ValueError('No catalog or duplicate keys')
 # Use the installed GTNH sprites, including resource pack overrides.
@@ -96,13 +112,20 @@ for directory, keys in [('items', sprites), ('blocks', fluid_sprites)]:
         keys = keys + faces
     if actual != set(keys):
         raise ValueError(f'Unmatched {directory} textures: {actual ^ set(keys)}')
+sprites += ['metals/'+key for key in sorted(metal_items)]
+fluid_sprites += ['metals/'+key for key in sorted(metal_fluids)]
+stellar_items = ['star_tungsten_'+shape for shape in ('fragment', 'lining', 'vessel', 'bearing')]
+forge_items = ['star_die', 'star_survey', 'star_array']
+sprites += ['stellar/'+key for key in stellar_items] + ['starforge/'+key for key in forge_items]
+fluid_sprites.append('stellar/yarong_molten')
+metal_labels += ['Material.yarong', 'Material.startungsten', 'fluid.molten.yarong']
 for locale in ['zh_CN', 'en_US']:
     lines = (assets/'lang'/f'{locale}.lang').read_text('utf8').splitlines()
     labels = dict(l.split('=',1) for l in lines if '=' in l)
     expected = ['itemGroup.erulindustry'] + [('fluid.' if f.startswith('plasma.') else 'fluid.erulindustry.')+f for f in fluids]
-    expected += [f'item.erulindustry.{i}.{k}' for i in items for k in ['name','tip']]
+    expected += [f'item.erulindustry.{i}.{k}' for i in items+stellar_items+forge_items for k in ['name','tip']]
     expected += [f'tile.erulindustry.{k}.name' for k in layouts]
-    for k in expected:
+    for k in expected + metal_labels:
         if not labels.get(k): raise ValueError(locale+' missing '+k)
 for layer in ('heart','vine','rim','root','bind','crown','chain','oath','altar','orb'):
     size=4096 if layer in ('heart','altar') else 2048
@@ -139,22 +162,19 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
                     or width & (width-1) or not height or height%width):
                 raise ValueError(f'Expected square power-of-two RGBA frames: {icon}')
             count=height//width
-            if key in fluid_sprites and key != 'stabilizer':
-                frames=json.loads(icon.with_suffix('.png.mcmeta').read_text('utf8'))['animation']['frames']
-                if (count<2 or [f['index'] for f in frames]!=list(range(count))
-                        or any(type(f['time'])!=int or f['time']<1 for f in frames)):
-                    raise ValueError('Invalid blink animation')
-            elif key in ('bloodsteel_circuit_uiv', 'bloodsteel_circuit_umv',
-                          'bloodsteel_circuit_uxv', 'bloodsteel_circuit_max'):
+            if key in fluid_sprites or key in ('bloodsteel_circuit_uiv', 'bloodsteel_circuit_umv',
+                                               'bloodsteel_circuit_uxv', 'bloodsteel_circuit_max'):
                 anim = json.loads(icon.with_suffix('.png.mcmeta').read_text('utf8'))['animation']
-                frames = anim['frames']
+                frames = anim.get('frames', list(range(count)))
+                default_time = anim.get('frametime', 1)
                 indices = [f if type(f) is int else f['index'] for f in frames]
-                times = [f.get('time', anim['frametime']) if isinstance(f, dict)
-                         else anim['frametime'] for f in frames]
+                times = [f.get('time', default_time) if isinstance(f, dict) else default_time for f in frames]
                 if (width != 16 or count < 2 or not indices or indices[0] != 0
                         or any(type(i) is not int for i in indices) or set(indices) != set(range(count))
                         or any(type(t) is not int or t < 1 for t in times)):
-                    raise ValueError(f'Invalid neural circuit animation: {icon}')
+                    raise ValueError(f'Invalid 16px animation: {icon}')
+            elif (key.startswith(('metals/', 'stellar/', 'starforge/')) or key in ('wildfire_egg','wildfire_shard','wildfire_dust')) and width!=16:
+                raise ValueError(f'Expected 16px icon: {icon}')
             elif count!=1:
                 raise ValueError(f'Unexpected vertical strip: {icon}')
     built = root/jar.name
@@ -176,4 +196,4 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
     digest = hashlib.sha256(built.read_bytes()).hexdigest().upper()
     built.replace(jar)
     Path(str(jar)+'.sha256').write_text(f'{digest}  {jar.name}\n','ascii')
-    print(f'{jar.name} {digest} {len(items)} items {len(fluids)} fluids')
+    print(f'{jar.name} {digest} {len(items)+len(stellar_items)+len(forge_items)} catalog items {len(metals)+2} GT metals {len(fluid_sprites)} animated fluids')

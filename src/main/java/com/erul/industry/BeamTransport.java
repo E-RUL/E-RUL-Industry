@@ -1,5 +1,6 @@
 package com.erul.industry;
 
+import cpw.mods.fml.common.Loader;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gtnhlanth.common.beamline.*;
 import gtnhlanth.common.hatch.MTEHatchBeamlineConnector;
@@ -24,7 +25,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 /** Beam rate is per second. Deliver at most one paid pulse per 20 ticks, divided across live exits. */
 public final class BeamTransport {
     static final Particle YAZI = Particle.valueOf("BOUND_YAZI");
-    static final int CAPACITY = 8192;
+    static final int CAPACITY = 65_536;
     final List<MTEHatchInputBeamline> inputs = new ArrayList<>();
     final List<MTEHatchOutputBeamline> outputs = new ArrayList<>();
     int stock;
@@ -48,10 +49,14 @@ public final class BeamTransport {
         return amount;
     }
 
-    void collect() {
+    int collect() {
+        int before = stock;
         for (MTEHatchInputBeamline input : inputs) {
-            if (input.isValid()) stock += take(input, CAPACITY - stock);
+            if (stock >= CAPACITY) break;
+            if (input.isValid() && input.getBaseMetaTileEntity().getMetaTileEntity() == input)
+                stock += take(input, CAPACITY - stock);
         }
+        return stock - before;
     }
 
     private static BeamLinePacket copy(BeamInformation info, int rate) {
@@ -76,6 +81,13 @@ public final class BeamTransport {
         BeamLinePacket packet = hatch.dataPacket;
         Particle particle = packet.getContent().getParticle();
         if (particle != YAZI && !wireless(output)) {
+            // GTNL also routes normal signals through mirrors. Never renew one over a paid balance.
+            MTEHatchInputBeamline input = Loader.isModLoaded("sciencenotleisure") ? Leisure.mirrors(base) : null;
+            if (input == null) input = straight(output, particle, true);
+            if (input != null && finite(input)) {
+                hatch.dataPacket = null;
+                return;
+            }
             hatch.moveAround(base);
             return;
         }
@@ -118,12 +130,21 @@ public final class BeamTransport {
     }
 
     private static boolean wireless(MTEHatchOutputBeamline output) {
-        return output instanceof MTWirelessBeamlineOutput || output instanceof MTWirelessBeamlineAdvancedOutput
-            || output instanceof WirelessBeamlineOutputHatch;
+        return Loader.isModLoaded("sciencenotleisure") && Leisure.output(output)
+            || Loader.isModLoaded("MessTech") && Mess.output(output);
     }
 
     private static MTEHatchInputBeamline destination(MTEHatchOutputBeamline output) {
-        if (output instanceof WirelessBeamlineOutputHatch) {
+        if (Loader.isModLoaded("sciencenotleisure") && Leisure.output(output)) return Leisure.destination(output);
+        return Loader.isModLoaded("MessTech") && Mess.output(output) ? Mess.destination(output) : null;
+    }
+
+    private static final class Leisure {
+        static boolean output(MTEHatchOutputBeamline output) { return output instanceof WirelessBeamlineOutputHatch; }
+        static MTEHatchInputBeamline mirrors(IGregTechTileEntity base) {
+            return com.science.gtnl.common.machine.hatch.BeamlinePipeMirror.findInputAlongMirrors(base);
+        }
+        static MTEHatchInputBeamline destination(MTEHatchOutputBeamline output) {
             WirelessBeamlineOutputHatch source = (WirelessBeamlineOutputHatch)output;
             Endpoint target = cpw.mods.fml.relauncher.ReflectionHelper.getPrivateValue(
                 WirelessBeamlineOutputHatch.class, source, "target");
@@ -135,21 +156,34 @@ public final class BeamTransport {
             WirelessBeamlineInputHatch input = (WirelessBeamlineInputHatch)part;
             return input.isValid() && target.equals(input.getEndpoint()) && input.isLinkedFrom(source.getEndpoint()) ? input : null;
         }
-        WirelessBeamlineUtil.Target target = WirelessBeamlineUtil.linkTargetOf(output);
-        if (target == null) return null;
-        World world = WirelessBeamlineUtil.worldOf(target.dimension);
-        if (world == null || !world.func_72899_e(target.x, target.y, target.z)
-                || WirelessBeamlineUtil.evaluateOutput(output, target) != WirelessBeamlineUtil.LinkState.LINKED) return null;
-        return WirelessBeamlineUtil.asInput(WirelessBeamlineUtil.resolve(target));
+    }
+
+    private static final class Mess {
+        static boolean output(MTEHatchOutputBeamline output) {
+            return output instanceof MTWirelessBeamlineOutput || output instanceof MTWirelessBeamlineAdvancedOutput;
+        }
+        static MTEHatchInputBeamline destination(MTEHatchOutputBeamline output) {
+            WirelessBeamlineUtil.Target target = WirelessBeamlineUtil.linkTargetOf(output);
+            if (target == null) return null;
+            World world = WirelessBeamlineUtil.worldOf(target.dimension);
+            if (world == null || !world.func_72899_e(target.x, target.y, target.z)
+                    || WirelessBeamlineUtil.evaluateOutput(output, target) != WirelessBeamlineUtil.LinkState.LINKED) return null;
+            return WirelessBeamlineUtil.asInput(WirelessBeamlineUtil.resolve(target));
+        }
     }
 
     private static boolean deliver(MTEHatchOutputBeamline output, MTEHatchInputBeamline receiver, BeamLinePacket packet) {
         BeamLinePacket previous = receiver.dataPacket;
+        if (previous != null && (finite(receiver) || packet.getContent().getParticle() == YAZI)) return false;
         output.dataPacket = packet;
         try {
             output.moveAround(output.getBaseMetaTileEntity());
             BeamLinePacket received = receiver.dataPacket;
-            if (received == null || received == previous || !received.getContent().isEqual(packet.getContent())) return false;
+            if (received == previous) return false;
+            if (received == null || !received.getContent().isEqual(packet.getContent())) {
+                receiver.dataPacket = previous;
+                return false;
+            }
             receiver.func_70296_d();
             return true;
         } finally {
@@ -174,7 +208,7 @@ public final class BeamTransport {
 
     // Match GT's straight path and length limit, without forcing chunk loads or overwriting an unread packet.
     private static MTEHatchInputBeamline route(MTEHatchOutputBeamline output, Particle particle) {
-        if (!output.isValid()) return null;
+        if (!output.isValid() || output.getBaseMetaTileEntity().getMetaTileEntity() != output) return null;
         if (output instanceof MTEHatchAdvancedOutputBeamline) {
             java.util.Map<Particle, Boolean> filter = ((MTEHatchAdvancedOutputBeamline)output).getParticleMap();
             if (!filter.isEmpty() && !Boolean.TRUE.equals(filter.get(particle))) return null;
@@ -184,6 +218,10 @@ public final class BeamTransport {
             if (input == null || !input.isValid()) return null;
             return input.dataPacket == null || particle != YAZI && input.dataPacket.getContent().getParticle() == particle ? input : null;
         }
+        return straight(output, particle, false);
+    }
+
+    private static MTEHatchInputBeamline straight(MTEHatchOutputBeamline output, Particle particle, boolean inspect) {
         IGregTechTileEntity b = output.getBaseMetaTileEntity();
         ForgeDirection f = b.getFrontFacing();
         World w = b.getWorld();
@@ -195,9 +233,9 @@ public final class BeamTransport {
             Object part = ((IGregTechTileEntity)tile).getMetaTileEntity();
             if (part instanceof MTEHatchInputBeamline) {
                 MTEHatchInputBeamline input = (MTEHatchInputBeamline)part;
-                if (!input.canConnect(f.getOpposite())) return null;
+                if (!input.isValid() || !input.canConnect(f.getOpposite())) return null;
                 // Standard GT rates are renewed; finite Ψ pulses must first be consumed.
-                if (input.dataPacket != null && (particle == YAZI || input.dataPacket.getContent().getParticle() != particle)) return null;
+                if (!inspect && input.dataPacket != null && (particle == YAZI || input.dataPacket.getContent().getParticle() != particle)) return null;
                 return input;
             }
             if (!(part instanceof MTEBeamlinePipe) || !((MTEBeamlinePipe)part).isDataInputFacing(f.getOpposite())) return null;
@@ -212,12 +250,18 @@ public final class BeamTransport {
 
     int send(Particle particle, int amount, float energy) {
         List<MTEHatchOutputBeamline> open = new ArrayList<>();
-        for (MTEHatchOutputBeamline hatch : outputs) if (hatch.dataPacket == null && route(hatch, particle) != null) open.add(hatch);
+        List<MTEHatchInputBeamline> receivers = new ArrayList<>();
+        for (MTEHatchOutputBeamline hatch : outputs) {
+            if (hatch.dataPacket != null) continue;
+            MTEHatchInputBeamline receiver = route(hatch, particle);
+            if (receiver == null || receivers.contains(receiver)) continue;
+            open.add(hatch);
+            receivers.add(receiver);
+        }
         int remaining = amount;
         for (int i = 0; i < open.size() && remaining > 0; i++) {
             MTEHatchOutputBeamline hatch = open.get(i);
-            MTEHatchInputBeamline receiver = route(hatch, particle);
-            if (receiver == null) continue;
+            MTEHatchInputBeamline receiver = receivers.get(i);
             int share = 1 + (remaining-1)/(open.size()-i);
             BeamLinePacket packet = new BeamLinePacket(new BeamInformation(energy, share, particle.getId(), 100f));
             if (deliver(hatch, receiver, packet)) remaining -= share;

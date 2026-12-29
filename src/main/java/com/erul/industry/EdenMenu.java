@@ -15,10 +15,11 @@ public final class EdenMenu extends Container {
     int stage,goal;
     int issue,px,py,pz,issues;
     final FaultList faults=new FaultList();
-    int count,target,capacity,lanes,seconds,watts;
+    int count,target,capacity,lanes,seconds;
+    long watts;
     final int[] states=new int[4];
     final int[] detail=new int[24],ages=new int[8];
-    private static final int OFFSET=58;
+    private static final int POWER_HIGH=58,OFFSET=POWER_HIGH+1;
     private final int[] prev=new int[OFFSET+FaultList.SIZE];
     private long nextCheck;
     int checks;
@@ -97,7 +98,7 @@ public final class EdenMenu extends Container {
         long power=0;
         for(int i=0;i<4;i++){
             EdenModule bay=t.child(i);
-            states[i]=bay==null?-1:!bay.mMachine?11:!bay.getBaseMetaTileEntity().isAllowedToWork()?15:bay.status;
+            states[i]=bay==null?-1:!bay.mMachine?11:!bay.getBaseMetaTileEntity().isAllowedToWork()?15:bay.displayStatus();
             int k=i*6;
             detail[k]=bay==null?0:bay.grow?1:2;
             boolean live=bay!=null && bay.mMaxProgresstime>0;
@@ -112,13 +113,14 @@ public final class EdenMenu extends Container {
         }
         int[] base=faults.append(flags,t.growth,t.work,t.errors,t.displayStatus,t.progressLeft,t.progressTotal,checks,
             t.stage(),EdenTile.thresholds[Math.min(3,t.stage()+1)],t.docks,issue,px,py,pz,issues,
-            t.seeds(),t.target,t.parallel(),total,Ritual.seconds[t.stage()],(int)Math.min(Integer.MAX_VALUE,power),
+            t.seeds(),t.target,t.parallel(),total,Ritual.seconds[t.stage()],(int)power,
             states[0],states[1],states[2],states[3]);
         int[] all=java.util.Arrays.copyOf(base,OFFSET+FaultList.SIZE);
         System.arraycopy(base,26,all,OFFSET,FaultList.SIZE);
         System.arraycopy(detail,0,all,26,detail.length);
         System.arraycopy(EdenTile.thresholds,0,all,50,4);
         System.arraycopy(Ritual.seconds,0,all,54,4);
+        all[POWER_HIGH]=(int)(power>>>32);
         return all;
     }
     private void send(ICrafting l,int i,int v){
@@ -147,6 +149,7 @@ public final class EdenMenu extends Container {
             if(i==OFFSET+FaultList.SIZE-1 && v!=0)FaultOverlay.show(faults);
             return;
         }
+        if(i==POWER_HIGH){watts=(watts&0xffffffffL)|((long)v<<32);return;}
         if(i>=50){ages[i-50]=v;return;}
         if(i>=26){detail[i-26]=v;return;}
         switch(i){
@@ -171,7 +174,7 @@ public final class EdenMenu extends Container {
             case 18:capacity=v;break;
             case 19:lanes=v;break;
             case 20:seconds=v;break;
-            case 21:watts=v;break;
+            case 21:watts=(watts&0xffffffff00000000L)|(v&0xffffffffL);break;
             default:states[i-22]=v;
         }
     }

@@ -22,7 +22,8 @@ final class MobiusFrontend extends RecipeMapFrontend {
         Object beam = page.mRecipe.mSpecialItems;
         if (beam instanceof ItemStack && ((ItemStack)beam).func_77969_a(stack)) {
             tooltip.add("§d束流输入 · " + page.mRecipe.mSpecialValue + " Ψ / 批");
-            tooltip.add("§7束流输入仓供给");
+            tooltip.add(page.mRecipe.mFluidInputs.length == 2
+                ? "§7双液耦合 · 仅接受束流输入仓供给" : "§7束流输入仓供给 · 可用旧库存抵扣");
         }
         return tooltip;
     }

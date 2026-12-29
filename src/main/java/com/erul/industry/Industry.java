@@ -7,7 +7,16 @@ import cpw.mods.fml.common.network.NetworkRegistry;
 import cpw.mods.fml.common.registry.GameRegistry;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.GregTechAPI;
+import gregtech.api.enums.Materials;
+import gregtech.api.enums.OrePrefixes;
+import gregtech.api.recipe.RecipeMap;
+import gregtech.api.util.GTRecipe;
+import gregtech.api.util.GTUtility.ItemId;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
@@ -15,13 +24,22 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
+import org.apache.logging.log4j.LogManager;
 
 @Mod(modid = Industry.ID, name = "E-RUL Industry", version = Version.VALUE, acceptedMinecraftVersions = "[1.7.10]",
-    dependencies = "required-after:gregtech;required-after:dreamcraft;required-after:AWWayofTime;required-after:Thaumcraft;after:NotEnoughItems;after:erulfixcore@[2.9.89,);required-after:tenkeitech;required-after:appliedenergistics2")
+    dependencies = "required-after:gregtech;required-after:dreamcraft;required-after:AWWayofTime;required-after:Thaumcraft;"
+        + "after:NotEnoughItems;after:erulfixcore@[2.9.89,);after:tenkeitech;required-after:appliedenergistics2;"
+        + "after:gtneverreset;after:gtrh;after:123technology;after:sciencenotleisure;after:MessTech;after:gtnllib")
 public final class Industry {
     @Mod.Instance("erulindustry") public static Industry instance;
     public static final String ID = "erulindustry";
     private java.io.File configDirectory;
+
+    @Mod.EventHandler
+    public void constructing(cpw.mods.fml.common.event.FMLConstructionEvent event) {
+        // GT has already built its meta-item table by the time our own preInit runs.
+        GregTechAPI.sBeforeGTPreload.add(() -> Materials.add(DeepSpace::registerMaterials));
+    }
 
     @Mod.EventHandler
     public void stopped(cpw.mods.fml.common.event.FMLServerStoppedEvent event) {
@@ -116,6 +134,7 @@ public final class Industry {
         registerFluid(STABILIZER);
         registerFluid(BOUND_YAZI);
         for (Fluid fluid : WILDFIRE) registerFluid(fluid);
+        for (WildfireIntermediate stream : WildfireIntermediate.values()) registerFluid(stream.fluid);
         Ritual.configure(event.getSuggestedConfigurationFile());
         MatrixBlocks.register();
         com.erul.industry.nac.NacModule.register();
@@ -124,7 +143,8 @@ public final class Industry {
         configDirectory = event.getModConfigurationDirectory();
         NetworkRegistry.INSTANCE.registerGuiHandler(this, new MatrixMenu.Handler());
         if (event.getSide().isClient()) ClientTextures.register();
-        event.getModLog().info("E-RUL Industry registered {} items and 14 fluids", Part.values().length);
+        event.getModLog().info("E-RUL Industry registered {} catalog items and {} wildfire fluids",
+            Part.values().length, WILDFIRE.length + WildfireIntermediate.values().length);
     }
 
     @Mod.EventHandler
@@ -145,6 +165,11 @@ public final class Industry {
         SpatialPipe.register();
         VoidHatch.register();
         YaziCover.register();
+        StarIndustry.register();
+        Jingwei.register();
+        ResearchHub.register();
+        MagicWorks.register();
+        MegaIndustry.register();
     }
     @Mod.EventHandler
     public void postInit(FMLPostInitializationEvent event) {
@@ -157,8 +182,16 @@ public final class Industry {
         ParticleRecipes.register();
         WildfireRecipes.register();
         MagnetFuel.register();
+        UVController.recipes();
+        StarIndustry.recipes();
+        Jingwei.recipes();
+        ResearchHub.recipes();
+        MagicWorks.recipes();
+        MegaIndustry.recipes();
+        DispatchRecipe.register(configDirectory);
         if (event.getSide().isClient()) {
             ClientTextures.registerMatrix();
+            com.erul.industry.halo.HaloMarker.hideBlank();
             codechicken.nei.api.API.hideItem(Part.HES_INGOT.stack());
             codechicken.nei.api.API.hideItem(Part.AUS_INGOT.stack());
             codechicken.nei.api.API.hideItem(Part.HES_PLASMA.stack());
@@ -170,21 +203,55 @@ public final class Industry {
     public void loadComplete(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {
         NeuralCircuits.guard();
         com.erul.industry.nac.DispatchTile.loadPlans();
-        if (event.getSide().isClient()) com.erul.industry.nac.DispatchNei.publish();
+        if (event.getSide().isClient()) {
+            com.erul.industry.nac.DispatchNei.publish();
+            if (MagicWorks.loaded(0)) EssentiaNEI.register();
+        }
         MatrixBlocks.registerTexture();
         PulseTile.texture();
         MagnetBlocks.texture();
         BloodsteelRecipes.findDiscoveryRecipes();
         SubspaceMetals.alignSprings();
+        StarIndustry.loadComplete();
+        IndustryMetals.removeBypasses();
+        removeCoupledBypasses();
         WildfireRecipes.publishInfusion();
         ParticleRecipes.alignCycles();
         cpw.mods.fml.common.FMLCommonHandler.instance().bus().register(this);
+        MegaStages.publish();
+        Jingwei.recipesChanged();
     }
     @Mod.EventHandler
     public void serverStarted(cpw.mods.fml.common.event.FMLServerStartedEvent event) {
         NeuralCircuits.guard();
         BloodsteelRecipes.findDiscoveryRecipes();
         ParticleRecipes.alignCycles();
+    }
+
+    // At loadComplete the disassemblers reverse assembler inputs and EXH copies freezer recipes.
+    // Keep vacuum casting as the only source of solid coupled parts.
+    private static void removeCoupledBypasses() {
+        Set<ItemId> castings = new HashSet<>();
+        for (DeepSpace metal : DeepSpace.COUPLED) {
+            for (OrePrefixes form : DeepSpace.MOLDS.keySet()) {
+                castings.add(ItemId.createWithoutNBT(metal.stack(form, 1)));
+            }
+        }
+        for (String key : new String[]{"gtnr.recipe.disassembler", "gtrh.recipe.disassembler", "otht.recipe.EXH"}) {
+            RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(key);
+            if (map == null) continue;
+            List<GTRecipe> bypasses = new ArrayList<>();
+            for (GTRecipe recipe : map.getAllRecipes()) {
+                for (ItemStack out : recipe.mOutputs) {
+                    if (out == null || !castings.contains(ItemId.createWithoutNBT(out))) continue;
+                    bypasses.add(recipe);
+                    break;
+                }
+            }
+            if (bypasses.isEmpty()) continue;
+            map.getBackend().removeRecipes(bypasses);
+            LogManager.getLogger(ID).info("Excluded {} coupled material recipes from {}", bypasses.size(), key);
+        }
     }
 
     // The pack's recipe editor reapplies its blanket BioLab setting on live reload.

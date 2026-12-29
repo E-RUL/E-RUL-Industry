@@ -159,7 +159,12 @@ final class Panel {
                 slider(DAMAGE,187);
                 note(222,"伤害覆盖同时控制基础伤害和攻击范围。");
                 break;
-            case 7:note(129,"在 NEI 写入样板时生效。过滤切割流体后，机器仍需正常供液。"); break;
+            case 7:
+                text(113,"经纬虚拟催化  ·  "+(!cfg.on(CATALYST)?"记录已关":cfg.on(CIRCUIT)?"记录已开（含电路）":"记录已开（不含电路）"));
+                note(130,"右键「记录催化剂」切换零耗模具标记。\n同时开启「保留编程电路」可标记零耗电路。");
+                note(171,"NEI 填入 GT 加工样板时一并记录工段。未装 TT 时用经纬标记。装有 TT 时共用标记，超级样板总成仍按原规则领料。");
+                note(212,"过滤切割流体后，机器仍需正常供液。");
+                break;
             case COMMON:
                 slider(VIEW_DISTANCE,144);
                 text(184,ALWAYS_BOOT.label);

@@ -41,6 +41,7 @@ public final class ResearchNei extends RecipeMapFrontend {
             display.addFakeRecipe(false,recipe);
         }
         API.addRecipeCatalyst(DispatchMachine.stack(),ID);
+        API.addRecipeCatalyst(com.erul.industry.ResearchHub.stack(),ID);
     }
     @Override public ModularWindow.Builder createNEITemplate(NEITemplateContext context) {
         ModularWindow.Builder window=ModularWindow.builder(SIZE).setBackground((x,y,w,h,t)->{

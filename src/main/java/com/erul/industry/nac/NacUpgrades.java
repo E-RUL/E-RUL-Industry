@@ -5,22 +5,16 @@ import gregtech.api.enums.ItemList;
 import gregtech.api.interfaces.IItemContainer;
 import tectech.thing.CustomItemList;
 import goodgenerator.loader.Loaders;
-import java.util.HashMap;
-import java.util.Map;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.world.WorldServer;
-import net.minecraft.world.WorldSavedData;
-import net.minecraftforge.common.DimensionManager;
+import com.erul.industry.ResearchData;
 import gregtech.common.tileentities.machines.multi.nanochip.MTENanochipAssemblyComplex;
 import gregtech.common.tileentities.machines.multi.nanochip.MTENanochipAssemblyModuleBase;
 import gregtech.common.tileentities.machines.multi.nanochip.util.CircuitComponent;
 import java.util.UUID;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.fluids.FluidStack;
 
-/** Host-local connection and switch. Player progress lives in the overworld save. */
+/** Host-local connection and switch. Team progress lives in the overworld save. */
 public final class NacUpgrades {
     public interface Holder { NacUpgrades erul$nacUpgrades(); }
     private static final String KEY="erulfixcore.nac.upgrades";
@@ -63,7 +57,7 @@ public final class NacUpgrades {
         final String title;
         final Price[] parts;
         Branch(String name,Price... items) { title=name; parts=items; }
-        String effect(int level) {
+        public String effect(int level) {
             if(this==THEFT) return "成品电路产出 ×2，科研点不变";
             if(this==GRID) return level==0?"未解锁":"可接入 GT 无线电网";
             if(this==SPEED) return "主机及模块 "+(PERIOD[level]/20.0)+" 秒";
@@ -71,7 +65,7 @@ public final class NacUpgrades {
         }
     }
     /** Stable recipe IDs. Node order does not imply a research dependency. */
-    enum Node {
+    public enum Node {
         POWER_I(Branch.POWER,1), FLUID_I(Branch.FLUID,1), SPEED_I(Branch.SPEED,1),
         POWER_II(Branch.POWER,2), FLUID_II(Branch.FLUID,2), SPEED_II(Branch.SPEED,2),
         POWER_III(Branch.POWER,3), FLUID_III(Branch.FLUID,3), SPEED_III(Branch.SPEED,3),
@@ -82,51 +76,58 @@ public final class NacUpgrades {
         final int rank;
         final String title;
         final Price price;
+        public String title() { return title; }
+        public String effect() { return branch.effect(rank); }
+        public int points() { return price.cost; }
+        public ItemStack[] materials() { return price.materials(); }
         Node(Branch branch,int rank) {
             this.branch=branch; this.rank=rank;
             price=branch.parts[rank-1];
             title=branch==Branch.GRID?"无线供电":branch==Branch.THEFT?branch.title:branch.title+" "+"III".substring(0,rank);
         }
     }
-    static final class Account {
-        long points,total;
-        final int[] levels=new int[Branch.values().length];
-    }
-    public static final class Accounts extends WorldSavedData {
-        private final Map<UUID,Account> players=new HashMap<>();
-        public Accounts(String name) { super(name); }
-        Account get(UUID owner) { return players.computeIfAbsent(owner,id->new Account()); }
-        @Override public void func_76184_a(NBTTagCompound root) {
-            players.clear();
-            NBTTagList list=root.func_150295_c("Players",10);
-            for(int i=0;i<list.func_74745_c();i++) {
-                NBTTagCompound tag=list.func_150305_b(i);
-                UUID id=new UUID(tag.func_74763_f("Most"),tag.func_74763_f("Least"));
-                Account a=new Account();
-                a.total=Math.max(0L,tag.func_74763_f("Total"));
-                a.points=Math.min(a.total,Math.max(0L,tag.func_74763_f("Points")));
-                for(Branch b:Branch.values())
-                    a.levels[b.ordinal()]=Math.max(0,Math.min(b.parts.length,tag.func_74762_e(b.name())));
-                players.put(id,a);
-            }
+    public static final class Account {
+        private long points,total;
+        private final int[] levels=new int[Branch.values().length];
+        public void read(NBTTagCompound tag) {
+            total=Math.max(0L,tag.func_74763_f("Total"));
+            points=Math.min(total,Math.max(0L,tag.func_74763_f("Points")));
+            for(Branch b:Branch.values())
+                levels[b.ordinal()]=Math.max(0,Math.min(b.parts.length,tag.func_74762_e(b.name())));
         }
-        @Override public void func_76187_b(NBTTagCompound root) {
-            NBTTagList list=new NBTTagList();
-            players.forEach((id,a)->{
-                if(a.total==0) return;
-                NBTTagCompound tag=new NBTTagCompound();
-                tag.func_74772_a("Most",id.getMostSignificantBits());
-                tag.func_74772_a("Least",id.getLeastSignificantBits());
-                tag.func_74772_a("Points",a.points); tag.func_74772_a("Total",a.total);
-                for(Branch b:Branch.values()) tag.func_74768_a(b.name(),a.levels[b.ordinal()]);
-                list.func_74742_a(tag);
-            });
-            root.func_74782_a("Players",list);
+        public void write(NBTTagCompound tag) {
+            tag.func_74772_a("Points",points);
+            tag.func_74772_a("Total",total);
+            for(Branch b:Branch.values()) tag.func_74768_a(b.name(),levels[b.ordinal()]);
+        }
+        public void merge(Account old) {
+            total+=Math.min(Long.MAX_VALUE-total,old.total);
+            points+=Math.min(Long.MAX_VALUE-points,old.points);
+            for(int i=0;i<levels.length;i++) levels[i]=Math.max(levels[i],old.levels[i]);
+        }
+        public long balance() { return points; }
+        public boolean complete(Node n) { return levels[n.branch.ordinal()]>=n.rank; }
+        public boolean eligible(Node n) {
+            if(levels[n.branch.ordinal()]!=n.rank-1) return false;
+            if(n==Node.THEFT) return complete(Node.WIRELESS);
+            return n!=Node.WIRELESS || complete(Node.POWER_III) && complete(Node.FLUID_III) && complete(Node.SPEED_III);
+        }
+        public String reserve(Node n,net.minecraft.entity.player.EntityPlayer player) {
+            if(!eligible(n)) return "研发进度已更新";
+            if(points<n.points()) return "科研点不足，还差 "+(n.points()-points)+" 点";
+            String error=ResearchPayment.collect(player,n.materials());
+            if(error!=null) return error;
+            points-=n.points();
+            return null;
+        }
+        public void finish(Node n) {
+            if(eligible(n)) levels[n.branch.ordinal()]=n.rank;
         }
     }
-    private Accounts store;
+    private ResearchData.Team store;
     private Account account;
     private UUID ownerId;
+    private UUID teamId;
     private String wirelessOwner="";
     private DispatchTile panel;
     private boolean insufficient;
@@ -140,18 +141,16 @@ public final class NacUpgrades {
     }
     void attach(DispatchTile t,UUID owner) {
         panel=t;
-        if(owner!=null && owner.equals(ownerId) && account!=null) return;
-        ownerId=owner; account=null; insufficient=false; resetRequest();
-        WorldServer world=DimensionManager.getWorld(0);
-        if(owner==null || world==null) return;
-        store=(Accounts)world.func_72943_a(Accounts.class,KEY);
-        if(store==null) {
-            store=new Accounts(KEY);
-            world.func_72823_a(KEY,store);
-        }
-        account=store.get(owner);
+        ResearchData.Team current=ResearchData.forOwner(owner);
+        if(current!=null && store==current && owner.equals(ownerId)) return;
+        ownerId=owner; teamId=ResearchData.leader(owner); insufficient=false; resetRequest();
+        store=current;
+        account=current==null?null:current.nac;
     }
-    boolean belongsTo(UUID id) { return account!=null && ownerId.equals(id); }
+    private void refreshTeam() {
+        if(ownerId!=null && !java.util.Objects.equals(teamId,ResearchData.leader(ownerId))) attach(panel,ownerId);
+    }
+    boolean belongsTo(UUID id) { refreshTeam(); return account!=null && ownerId.equals(id); }
     public static NacUpgrades active(MTENanochipAssemblyComplex host) {
         NacUpgrades u=of(host);
         return u!=null && u.panel!=null && u.panel.attached(host)
@@ -199,11 +198,7 @@ public final class NacUpgrades {
     int level(Branch b) { return account==null?0:account.levels[b.ordinal()]; }
     long points() { return account==null?0L:account.points; }
     long total() { return account==null?0L:account.total; }
-    boolean eligible(Node node) {
-        if(level(node.branch)!=node.rank-1) return false;
-        if(node==Node.THEFT) return gridUnlocked();
-        return node!=Node.WIRELESS || level(Branch.POWER)==3 && level(Branch.FLUID)==3 && level(Branch.SPEED)==3;
-    }
+    boolean eligible(Node node) { return account!=null && account.eligible(node); }
     Node next() {
         for(Node n:Node.PATH) if(eligible(n)) return n;
         return null;
@@ -224,12 +219,13 @@ public final class NacUpgrades {
         }
     }
     void earn(OpticalPlan plan,int batch) {
+        refreshTeam();
         if(batch<=0 || account==null) return;
         long reward=(long)batch*score(plan.product);
         if(reward==0) return;
         account.total+=Math.min(Long.MAX_VALUE-account.total,reward);
         account.points+=Math.min(Long.MAX_VALUE-account.points,reward);
-        store.func_76185_a();
+        store.dirty();
     }
     public boolean wireless(UUID owner) {
         return belongsTo(owner) && gridUnlocked()
@@ -252,23 +248,6 @@ public final class NacUpgrades {
         }
         insufficient=false;
         return amount;
-    }
-    String purchase(EntityPlayer player,Branch b,int expected) {
-        int level=level(b);
-        if(level!=expected || level>=b.parts.length) return "升级进度已更新";
-        if(!belongsTo(player.func_110124_au())) return "仅主机放置者可升级";
-        Node next=null;
-        for(Node n:Node.PATH) if(n.branch==b && eligible(n)) next=n;
-        if(next==null) return b==Branch.THEFT?"请先解锁无线供电":"请先完成三条支线";
-        Price price=next.price;
-        if(account.points<price.cost) return "科研点不足，还差 "+(price.cost-account.points)+" 点";
-        String error=ResearchPayment.collect(player,price.materials());
-        if(error!=null) return error;
-        account.points-=price.cost;
-        account.levels[b.ordinal()]++;
-        store.func_76185_a();
-        player.field_71071_by.func_70296_d();
-        return b==Branch.GRID?"无线供电已解锁":next.title+" 已升级";
     }
     public void save(NBTTagCompound tag) {
         NBTTagCompound data=new NBTTagCompound();

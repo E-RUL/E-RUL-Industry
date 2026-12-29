@@ -7,28 +7,49 @@ import static gregtech.api.util.GTStructureUtility.buildHatchAdder;
 import static java.lang.Math.*;
 import com.gtnewhorizon.structurelib.structure.IStructureDefinition;
 import com.gtnewhorizon.structurelib.structure.StructureDefinition;
+import com.gtnewhorizon.structurelib.StructureLibAPI;
+import static com.gtnewhorizon.structurelib.alignment.constructable.ChannelDataAccessor.*;
+import net.minecraft.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.Block;
 import org.apache.commons.lang3.tuple.Pair;
 
 final class MagnetShape {
+    static final int[][] PORTS = {{10,0},{5,9},{-5,9},{-10,0},{-5,-9},{5,-9}};
+    static final String CORE = "erulcore", COIL = "erulcoil", RETURN = "erulrecovery";
     static final IStructureDefinition<MagnetGenerator> STRUCTURE = build();
 
-    private static List<Pair<Block, Integer>> tiers(int start, int count) {
+    private static List<Pair<Block, Integer>> tiers(String name, MagnetBlocks block, int start, int count) {
+        StructureLibAPI.registerChannelDescription(name, Industry.ID, "erulindustry.channel." + name);
         List<Pair<Block, Integer>> parts = new ArrayList<>();
-        for (int i = 0; i < 6; i++) parts.add(Pair.of(BLOCK, start + i * count / 6));
+        for (int i = 0; i < count; i++) {
+            parts.add(Pair.of(block, start + i));
+            StructureLibAPI.registerChannelItem(name, Industry.ID, i + 1, new ItemStack(block, 1, start + i));
+        }
         return parts;
+    }
+    static ItemStack settings(ItemStack trigger) {
+        ItemStack s = trigger.func_77946_l();
+        int level = max(1, min(6, s.field_77994_a));
+        if (!hasSubChannel(s, CORE)) setChannelData(s, CORE, level);
+        if (!hasSubChannel(s, COIL)) setChannelData(s, COIL, (level + 1) / 2);
+        if (!hasSubChannel(s, RETURN)) setChannelData(s, RETURN, max(1, level - 1));
+        return s;
     }
     private static IStructureDefinition<MagnetGenerator> build() {
         return StructureDefinition.<MagnetGenerator>builder().addShape("main", layers())
-            .addElement('A', buildHatchAdder(MagnetGenerator.class).atLeast(InputHatch, InputBus, ExoticDynamo.or(Dynamo))
-                .casingIndex(skin).hint(1).buildAndChain(BLOCK, 0))
+            .addChannel(CORE, 1, 6).addChannel(COIL, 1, 3).addChannel(RETURN, 1, 5)
+            .addElement('A', IndustryController.previewCasing(buildHatchAdder(MagnetGenerator.class)
+                .atLeast(InputHatch, InputBus, ExoticDynamo.or(Dynamo)))
+                .casingIndex(skin).hint(1).hint(() -> "流体输入仓、输入总线、一只动力仓").buildAndChain(BLOCK, 0))
             .addElement('S', ofBlock(BLOCK, 1)).addElement('P', ofBlock(BLOCK, 2))
-            .addElement('C', ofBlocksTiered((b, m) -> b == BLOCK && m >= 3 && m <= 5 ? m - 2 : null,
-                tiers(3, 3), 0, (g, tier) -> g.coil = tier, g -> g.coil))
-            .addElement('K', ofBlocksTiered((b, m) -> b == BLOCK && m >= 6 && m <= 11 ? m - 5 : null,
-                tiers(6, 6), 0, (g, tier) -> g.core = tier, g -> g.core)).build();
+            .addElement('C', withChannel(COIL, ofBlocksTiered((b, m) -> b == BLOCK && m >= 3 && m <= 5 ? m - 2 : null,
+                tiers(COIL, BLOCK, 3, 3), 0, (g, tier) -> g.coil = tier, g -> g.coil)))
+            .addElement('R', withChannel(RETURN, ofBlocksTiered((b, m) -> b == RECOVERY && m < 5 ? m + 1 : null,
+                tiers(RETURN, RECOVERY, 0, 5), 0, (g, tier) -> g.recovery += tier, g -> 0)))
+            .addElement('K', withChannel(CORE, ofBlocksTiered((b, m) -> b == BLOCK && m >= 6 && m <= 11 ? m - 5 : null,
+                tiers(CORE, BLOCK, 6, 6), 0, (g, tier) -> g.core = tier, g -> g.core))).build();
     }
 
     static String[][] layers() {
@@ -62,6 +83,7 @@ final class MagnetShape {
             }
             if (rib < .7 && r >= 6 && r < 7.5 && abs(x) > 1) return 'A';
         } else {
+            if (z == 61) for (int[] port : PORTS) if (x == port[0] && y == port[1]) return 'R';
             double radius = 5.5 + .5 * (z - 50);
             if (abs(r - radius) <= 1 && (rib < .85 || z % 3 != 1 || z == 63)) {
                 if (z == 63 || z % 3 == 2) return 'S';

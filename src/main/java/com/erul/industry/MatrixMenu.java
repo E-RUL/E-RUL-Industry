@@ -27,6 +27,15 @@ public final class MatrixMenu extends Container {
             TileEntity t=w.func_147438_o(x,y,z);
             if(!(t instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity))return null;
             Object m=((gregtech.api.interfaces.tileentity.IGregTechTileEntity)t).getMetaTileEntity();
+            if(id==ResearchHub.GUI && m instanceof ResearchHub) {
+                ResearchMenu menu=new ResearchMenu(p,(ResearchHub)m);
+                return menu.func_75145_c(p)?menu:null;
+            }
+            if(id==5)return IndustryConsole.server(p,m);
+            if(id==6)return MegaIndustry.server(p,m);
+            if(id==7)return Jingwei.server(p,m);
+            if(id==FactoryUpgrades.GUI && m instanceof FactoryUpgrades.Host)
+                return new FactoryUpgradeMenu(p,(gregtech.api.interfaces.tileentity.IGregTechTileEntity)t);
             if(id==4 && m instanceof StabilizerTile)return new PulseMenu((StabilizerTile)m);
             if(id==3 && m instanceof PulseTile)return new PulseMenu((PulseTile)m);
             if(id==2 && m instanceof EdenModule)return new BayMenu(p,(EdenModule)m);
@@ -35,15 +44,21 @@ public final class MatrixMenu extends Container {
         }
         @Override @SideOnly(Side.CLIENT) public Object getClientGuiElement(int id,EntityPlayer p,World w,int x,int y,int z){
             Object result=getServerGuiElement(id,p,w,x,y,z);
+            if(result==null)return null;
+            if(result instanceof ResearchMenu)return new ResearchScreen((ResearchMenu)result);
+            if(id==5)return IndustryConsole.client(result);
+            if(id==6)return MegaIndustry.client(result);
+            if(id==7)return Jingwei.client(result);
+            if(result instanceof FactoryUpgradeMenu)return new FactoryUpgradeScreen((FactoryUpgradeMenu)result);
             if(result instanceof PulseMenu)return new PulseScreen((PulseMenu)result);
             if(result instanceof BayMenu)return new BayScreen((BayMenu)result);
             if(result instanceof EdenMenu)return new EdenScreen((EdenMenu)result);
-            MatrixMenu menu=(MatrixMenu)result;
-            return menu==null ? null : new MatrixScreen(menu);
+            return result instanceof MatrixMenu ? new MatrixScreen((MatrixMenu)result) : null;
         }
     }
     MatrixMenu(EntityPlayer player, final MatrixTile machine){
         tile=machine;
+        tile.syncResearch();
         func_75146_a(new Slot(tile,tile.getControllerSlotIndex(),ORB_X,111){
             @Override public boolean func_75214_a(ItemStack s){return !machine.busy() && MatrixTile.isOrb(s);}
             @Override public int func_75219_a(){return 1;}
@@ -74,13 +89,15 @@ public final class MatrixMenu extends Container {
             return action==CHECK || ok;
         }
         if(action==DISABLE){base.disableWorking();return true;}
+        tile.syncResearch();
         if(tile.busy())return false;
         if(action>LIMIT_BASE && action<=LIMIT_BASE+tile.maxBatch()){
             tile.limit=action-LIMIT_BASE;
+            tile.followTeam=tile.limit==tile.maxBatch();
             tile.func_70296_d();
             return true;
         }
-        return action>=1 && action<=6 && MatrixUpgrades.buy(tile,p.field_71071_by,action-1);
+        return false;
     }
     @Override public ItemStack func_82846_b(EntityPlayer p,int index){
         Slot slot=func_75139_a(index);
@@ -96,6 +113,7 @@ public final class MatrixMenu extends Container {
         return before;
     }
     private int[] values(){
+        tile.syncResearch();
         boolean on=tile.getBaseMetaTileEntity().isAllowedToWork();
         MatrixTile.State status=tile.mMachine && !on && !tile.busy()?MatrixTile.State.OFF:tile.state;
         return faults.append(status.ordinal(),tile.limit,Math.max(0,tile.mMaxProgresstime-tile.mProgresstime),tile.mMaxProgresstime,tile.count,tile.required,tile.balance,Ritual.risk,tile.levels[0],tile.levels[1],tile.buses,tile.stock, (tile.mMachine?1:0)|(on?2:0),checks,Ritual.startingLP,Ritual.unitLP);

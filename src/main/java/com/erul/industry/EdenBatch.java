@@ -105,6 +105,11 @@ final class EdenBatch {
             Stock next=new Stock(stock.items,stock.fluids);
             if(!next.take(g,1))continue;
             if(i>=4 && stage<2){missing|=2;continue;}
+            if(kind<0 && i==YARONG_BRANCH && !parent.supportsReinforcement()){
+                tile.needsUmv=true;missing|=4;return false;
+            }
+            // The cost belongs to this matched branch, including every additional parallel lane.
+            if(budget-cost<g.mEUt){missing|=4;return false;}
             ItemStack result=g.mOutputs[0].func_77946_l();
             if(stage<3)result.field_77994_a/=2;
             if(!spaceFor(result)){missing|=16;return false;}
@@ -120,10 +125,7 @@ final class EdenBatch {
             if(cap<1)return tile.waitFor(1);
             if(budget<(long)normal.mEUt*cap)return tile.waitFor(5);
             if(grow(cap))lanes=cap;
-        }else for(;lanes<cap;lanes++){
-            if(budget-cost<normal.mEUt){missing|=4;break;}
-            if(!branch())break;
-        }
+        }else while(lanes<cap && branch())lanes++;
         if(lanes==0)return tile.waitFor((missing&16)!=0?7:(missing&8)!=0?13:(missing&1)!=0?3:
             (missing&2)!=0?4:(missing&4)!=0?5:6);
         ItemStack[] result=outputs.toArray(new ItemStack[0]);
