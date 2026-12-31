@@ -27,13 +27,13 @@ import net.minecraftforge.fluids.FluidStack;
 /** Each research sample leads to one batch of physical chamber inserts, then its controller. */
 final class MegaCore extends Block {
     static final MegaCore[] CORES = new MegaCore[Kind.values().length];
-    private final Part band, end;
+    private final String key;
+    @SideOnly(Side.CLIENT) private IIcon sideIcon;
+    @SideOnly(Side.CLIENT) private IIcon capIcon;
 
-    private MegaCore(Kind kind, Part band, Part end) {
+    private MegaCore(Kind kind) {
         super(Material.field_151573_f);
-        this.band = band;
-        this.end = end;
-        String key = kind.key + "_core";
+        key = kind.key + "_core";
         func_149663_c(Industry.ID + "." + key);
         func_149647_a(Industry.TAB);
         func_149711_c(6);
@@ -43,17 +43,18 @@ final class MegaCore extends Block {
     }
 
     static void register() {
-        new MegaCore(NIGHT, COIL, PHASE);
-        new MegaCore(STAR, FEEDBACK, PROJECTOR);
-        new MegaCore(SKY, CONSTRAINT, COIL);
-        new MegaCore(WORKS, ACTUATOR, NERVE);
-        new MegaCore(MATTER, PHASE, CONSTRAINT);
-        new MegaCore(MAGIC, COMPOSITE, FEEDBACK);
+        FactoryBlocks.register();
+        for (Kind kind : Kind.values()) new MegaCore(kind);
     }
 
-    @Override @SideOnly(Side.CLIENT) public void func_149651_a(IIconRegister registry) {}
+    @Override @SideOnly(Side.CLIENT) public void func_149651_a(IIconRegister registry) {
+        String path = Industry.ID + ":mega_core/" + key;
+        sideIcon = registry.func_94245_a(path + "_side");
+        capIcon = registry.func_94245_a(path + "_cap");
+    }
+
     @Override @SideOnly(Side.CLIENT) public IIcon func_149691_a(int side, int meta) {
-        return SubspaceBlocks.STOCK.func_149691_a(side, (side < 2 ? end : band).meta);
+        return side < 2 ? capIcon : sideIcon;
     }
 
     private static ItemStack core(Kind kind, int count) { return new ItemStack(CORES[kind.ordinal()], count); }
@@ -76,6 +77,7 @@ final class MegaCore extends Block {
     }
 
     static void recipes() {
+        FactoryBlocks.recipes();
         // Structure + one controller + one consumable research sample. Subsequent batches leave one spare.
         line(core(NIGHT, 10), DeepSpace.part(2, OrePrefixes.ring, 1), RECIPE_UIV, 1800, 128, 300, coolant(16),
             DeepSpace.part(2, OrePrefixes.ring, 64), Electric_Pump_UIV.get(32), stock(PRECISION, 64),

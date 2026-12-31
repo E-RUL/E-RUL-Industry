@@ -2,6 +2,7 @@ package com.erul.industry;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.item.ItemStack;
 
 /** A fixed native inventory and a scalable research diagram. Hover text carries full stage names. */
@@ -87,9 +88,62 @@ final class ResearchScreen extends IndustryScreen {
             clamp();
         } else super.func_146274_d();
     }
+    // Inventory and cost rows are in unscaled GUI coordinates. Zoom applies to the diagram only.
+    private static final int MATERIAL_X = 184;
+    static int materialIndex(int x, int y, int inventoryY, int size) {
+        int dy = y - inventoryY - 1;
+        if (x < MATERIAL_X || x >= MATERIAL_X + 16 || dy < 0 || dy % 18 >= 16) return -1;
+        int row = dy / 18;
+        return row < size ? row : -1;
+    }
+
+    private ItemStack materialAt(int x, int y) {
+        int index = materialIndex(x - field_147003_i, y - field_147009_r, I, menu.cost.length);
+        if (index < 0 || menu.cost[index] == null) return null;
+        ItemStack copy = menu.cost[index].func_77946_l();
+        copy.field_77994_a = 1;
+        return copy;
+    }
+
+    // NEI's normal R/U bindings (including remapped keys) query this stack.
+    static void register() {
+        codechicken.nei.guihook.GuiContainerManager.addObjectHandler(new codechicken.nei.guihook.IContainerObjectHandler() {
+            @Override public ItemStack getStackUnderMouse(GuiContainer gui, int x, int y) {
+                return gui instanceof ResearchScreen ? ((ResearchScreen)gui).materialAt(x, y) : null;
+            }
+            @Override public boolean shouldShowTooltip(GuiContainer gui) {
+                if (!(gui instanceof ResearchScreen)) return true;
+                ResearchScreen r = (ResearchScreen)gui;
+                // IndustryScreen.icon already draws the material's real item tooltip.
+                return materialIndex(r.mx, r.my, r.I, r.menu.cost.length) < 0;
+            }
+            @Override public boolean objectUnderMouse(GuiContainer gui, int x, int y) { return false; }
+            @Override public void guiTick(GuiContainer gui) {}
+            @Override public void refresh(GuiContainer gui) {}
+            @Override public void load(GuiContainer gui) {}
+        });
+    }
+
+    @Override public void func_146281_b() {
+        dragging = false;
+        armed = -1;
+        super.func_146281_b();
+    }
+
     @Override protected void func_73864_a(int x,int y,int mouse) {
         mx=x-field_147003_i; my=y-field_147009_r;
-        if (inside() && mouse==0 && field_146297_k.field_71439_g.field_71071_by.func_70445_o()==null) {
+        boolean empty = field_146297_k.field_71439_g.field_71071_by.func_70445_o()==null;
+        if (empty && (mouse == 0 || mouse == 1)) {
+            ItemStack material = materialAt(x, y);
+            if (material != null) {
+                dragging = false;
+                armed = -1;
+                if (mouse == 0) codechicken.nei.recipe.GuiCraftingRecipe.openRecipeGui("item", material);
+                else codechicken.nei.recipe.GuiUsageRecipe.openRecipeGui("item", material);
+                return;
+            }
+        }
+        if (inside() && mouse==0 && empty) {
             dragging=true;
             anchorX=x; anchorY=y; startX=panX; startY=panY;
             return;
@@ -130,7 +184,7 @@ final class ResearchScreen extends IndustryScreen {
     private void header(int p) {
         int tab=p<9?p:p-6;
         Sigil.brand(g,20,15,mode,ink,gold);
-        effectLabel("天枢 · 联合研发", IndustryInk.RESEARCH, 35, 15, 82, 10);
+        effectLabel("联合研发中心", IndustryInk.RESEARCH, 35, 15, 82, 10);
         if (tab>=3) {
             button(121,7,32,16,"性能",()->navigate(ResearchMenu.TAB+tab),p<9);
             button(155,7,32,16,"工艺",()->navigate(ResearchMenu.TAB+tab+6),p>=9);
@@ -139,11 +193,14 @@ final class ResearchScreen extends IndustryScreen {
         boolean enabled=(menu.flags&2)!=0;
         btn(228,7,36,16,enabled?"暂停":"启动",()->send(enabled?ResearchMenu.DISABLE:ResearchMenu.ENABLE));
         btn(266,7,38,16,"定位",()->{ focus(); if (menu.active>=0) navigate(ResearchMenu.FOLLOW); });
-        tooltip("拖动研究树 · 滚轮缩放\n定位当前课题或选中的节点",266,7,38,16);
+        tooltip("拖动研究树  滚轮缩放\n定位当前课题或选中的节点",266,7,38,16);
         for (int i=0;i<9;i++) {
             final int k=i;
             int x=11+i*295/9;
             button(x,27,11+(i+1)*295/9-x-2,16,ResearchNode.TABS[i],()->navigate(ResearchMenu.TAB+k),tab==i);
+            if(i==2) tooltip("ME 超集成样板总成",x,27,11+(i+1)*295/9-x-2,16);
+            if(i>=3) tooltip(net.minecraft.util.StatCollector.func_74838_a("gt.blockmachines.erulindustry."
+                +MegaLayout.Kind.values()[i-3].key+".name"), x,27,11+(i+1)*295/9-x-2,16);
         }
     }
     private String state(ResearchNode n) {
@@ -158,7 +215,7 @@ final class ResearchScreen extends IndustryScreen {
                 missing.append(p.name);
             }
         }
-        return missing.length() == 0 ? "等待同步" : "前置 · "+missing;
+        return missing.length() == 0 ? "等待同步" : "前置  "+missing;
     }
     private void diagram() {
         java.awt.Shape saved=g.getClip();
@@ -186,7 +243,7 @@ final class ResearchScreen extends IndustryScreen {
             card(x,y,w,b,mix(face,mark,n==menu.selected?.32f:.08f),n==menu.selected?ink:mark);
             fill(mark,x+1,y+2,2,b-4);
             label(n.name,x+4,y+b/2,w-6,Math.min(12,9*scale),mark,1);
-            if (inside()) tooltip(n.name+" · "+state(n)+"\n"+n.description()+"\n"+num(n.work)+" CWU",
+            if (inside()) tooltip(n.name+"  "+state(n)+"\n"+n.description()+"\n"+num(n.work)+" CWU",
                 Math.max(x,X),Math.max(y,Y),Math.min(x+w,X+WIDE)-Math.max(x,X),Math.min(y+b,Y+h)-Math.max(y,Y));
         }
         g.setClip(saved);
@@ -201,17 +258,17 @@ final class ResearchScreen extends IndustryScreen {
         label(n.name,200,Y+step/2,104,10,ink,1);
         label(n.description(),200,Y+step*3/2,104,8.5,gold,1);
         label(state(n),200,Y+step*5/2,104,8.4,menu.done(n)?tint:soft,1);
-        label(num(n.work)+" CWU · "+n.rate+"/t",200,Y+step*7/2,104,8.5,ink,1);
-        label(n.points>0 ? "科研点 "+num(menu.points)+" / "+num(n.points) : "UV · 491,520 EU/t",
+        label("总量 "+num(n.work)+" CWU",200,Y+step*7/2,104,8.5,ink,1);
+        label(n.points>0 ? "科研点 "+num(menu.points)+" / "+num(n.points) : "UV  491,520 EU/t",
             200,Y+step*9/2,104,8.5,n.points>menu.points?red:soft,1);
         String running=ResearchHub.STATUS[menu.state];
         if (menu.active>=0) {
             ResearchNode job=ResearchNode.of(menu.active);
             int completed=(int)(100L*menu.progress/job.work);
-            running=running+" "+completed+"% · "+menu.rate+" CWU/t";
+            running=running+" "+completed+"%  "+num(menu.rate)+" CWU/t";
             fill(edge,201,I-10,103,2);
             fill(tint,201,I-10,completed*103/100,2);
-            tooltip(job.name+" · "+num(menu.progress)+" / "+num(job.work)+" CWU",199,Y+5*step,106,step);
+            tooltip(job.name+"  "+num(menu.progress)+" / "+num(job.work)+" CWU",199,Y+5*step,106,step);
         }
         label(running,200,Y+step*11/2,104,8.5,tint,1);
         card(181,I-1,124,76,face,edge);
@@ -221,14 +278,14 @@ final class ResearchScreen extends IndustryScreen {
             int need=material.field_77994_a, have=menu.stock[i];
             ItemStack icon=material.func_77946_l();
             icon.field_77994_a=1;
-            icon(icon,184,y);
+            icon(icon,MATERIAL_X,y);
             label(material.func_82833_r(),203,y+4,98,8,ink,0);
-            label(have+" / "+need+"  ·  缺 "+Math.max(0,need-have),203,y+12,98,7.7,have>=need?tint:red,0);
+            label(have+" / "+need+"  缺 "+Math.max(0,need-have),203,y+12,98,7.7,have>=need?tint:red,0);
         }
         boolean allowed=menu.flags==3 && menu.active<0 && menu.ready(n) && menu.stocked();
         String action=menu.done(n)?"已完成":menu.active>=0?"团队研究中":menu.flags!=3?ResearchHub.STATUS[menu.state]:
             !menu.ready(n)?"需前置研究":menu.points<n.points?"科研点不足":!menu.stocked()?"材料不足":armed==n.id?"确认交付":"支付并研发";
-        label(armed>=0?"再次点击确认消耗所列材料":"背包及 AE 物品盘供料 · 拖动浏览，滚轮缩放",11,H-14,196,8,soft,0);
+        label(armed>=0?"再次点击确认消耗所列材料":"背包及 AE 物品盘供料  拖动浏览，滚轮缩放",11,H-14,196,8,soft,0);
         button(211,H-22,93,16,action,allowed?()->{
             if (armed==n.id && System.currentTimeMillis()<=until) navigate(n.id);
             else { armed=n.id; until=System.currentTimeMillis()+5000; }

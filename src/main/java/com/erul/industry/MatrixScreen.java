@@ -47,7 +47,7 @@ final class MatrixScreen extends IndustryScreen {
         card(16,34+h/2-9,18,18,paper,tint);
         text("◇  符文刻印    /    "+(b==0?"稳态":"扩容")+" "+TIER[tier],39,34+h/3,157,gold);
         text(b==0?"单颗狂暴率    "+percent(tier,1)+"   →   "+percent(tier+1,1):
-             "批次上限    "+Ritual.LIMITS[3+tier]+"   →   "+Ritual.LIMITS[4+tier],39,34+2*h/3+1,157,ink);
+             "并行上限    "+Ritual.LIMITS[3+tier]+"   →   "+Ritual.LIMITS[4+tier],39,34+2*h/3+1,157,ink);
         heroKind=2;
         card(11,B,133,D,face,edge);
         for(int i=0;i<6;i++){
@@ -61,8 +61,8 @@ final class MatrixScreen extends IndustryScreen {
         ingredient(MATERIAL[selected],PARTS[selected],B+34+(D-55)/2);
         text("◇  已刻印  "+(t.levels[0]+t.levels[1])+" / 6",185,I+7,119,gold);
         pair("单颗风险",percent(t.levels[0],1),185,I+23,118,ink);
-        pair("批次上限","× "+t.maxBatch(),185,I+39,118,ink);
-        label(level>tier?"团队已刻印":"到天枢刻印符文",185,I+62,118,9,tint,1);
+        pair("并行上限",num(t.maxBatch()),185,I+39,118,ink);
+        label(level>tier?"团队已刻印":"到研发中心刻印符文",185,I+62,118,9,tint,1);
         button(11,H-22,294,16,"‹    返回生命注入仪式",()->go(0),true);
     }
     @Override boolean meterVisible(){return page!=1;}
@@ -86,14 +86,14 @@ final class MatrixScreen extends IndustryScreen {
         int lp=t.busy()?t.required:m.startLP+n*m.unitLP;
         String owner=MatrixTile.owner(t.getControllerSlot());
         hero(tr(t.state.name()),"UHV    "+num(BloodsteelRecipes.infusion.mEUt)+" EU/t     "+
-            (t.busy()?"本批 ×"+n+"    剩余 "+((t.remaining+19)/20)+" 秒":"批次预览 ×"+n),
+            (t.busy()?"当前并行 "+n+"    剩余 "+((t.remaining+19)/20)+" 秒":"预计并行 "+n),
             t.busy()&&t.total>0?1-(double)t.remaining/t.total:t.state==MatrixTile.State.COMPLETE?1:0,2,0);
         card(11,B,145,D,face,edge);card(161,B,144,D,face,edge);
         card(16,B+3,18,18,paper,tint);
         text("气血宝珠    "+(owner.isEmpty()?"待绑定":owner),38,B+12,113,gold);
         pair("网络余额",num(t.balance)+" LP",16,B+D*55/100,134,ink);
         pair(t.busy()?"本批已扣":"预计消耗",num(lp)+" LP",16,B+D*81/100,134,!t.busy()&&lp>t.balance?red:gold);
-        text("批次上限",166,B+11,42,ink);
+        text("并行上限",166,B+11,42,ink);
         btn(212,B+3,17,16,"−",t.busy()||limit<=1?null:()->send(MatrixMenu.LIMIT_BASE+limit-1));
         btn(231,B+3,46,16,editing?digits+"_":limit+" / "+t.maxBatch(),t.busy()?null:()->{editing=true;digits="";});
         if(!valid())fill(red,231,B+19,46,1);

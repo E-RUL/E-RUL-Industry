@@ -59,7 +59,7 @@ public final class ResearchData extends WorldSavedData {
                 return 0;
             }
             if (!n.eligible(this)) return 0;
-            int amount = Math.min(n.work-progress, Math.min(n.rate, offered));
+            int amount = Math.min(n.work - progress, offered);
             if (amount <= 0 || !pay.getAsBoolean()) return -1;
             lastTick = tick;
             progress += amount;
@@ -127,6 +127,7 @@ public final class ResearchData extends WorldSavedData {
             int paid = tag.func_74762_e("PaidTopic") - 1;
             active = paid >= 0 && paid < ResearchNode.END ? paid : -1;
             progress = Math.max(0,tag.func_74762_e("PaidWork"));
+            lastTick = tag.func_74764_b("WorkTick") ? tag.func_74763_f("WorkTick") : Long.MIN_VALUE;
         }
         void write(NBTTagCompound tag) {
             nac.write(tag);
@@ -143,6 +144,7 @@ public final class ResearchData extends WorldSavedData {
             tag.func_74782_a("LicenseNames", names);
             tag.func_74768_a("PaidTopic",active+1);
             tag.func_74768_a("PaidWork",progress);
+            if (lastTick != Long.MIN_VALUE) tag.func_74772_a("WorkTick", lastTick);
         }
     }
 

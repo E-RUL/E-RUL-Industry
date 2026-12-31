@@ -51,7 +51,7 @@ final class MagicBlood {
                 try {
                     if (mixture(r, has, get)) mixtures++;
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-                    LogManager.getLogger(Industry.ID).warn("灵枢跳过无法安全结算的血魔法炼金配方", ex);
+                    LogManager.getLogger(Industry.ID).warn("术式跳过无法安全结算的血魔法炼金配方", ex);
                 }
             }
         } catch (NoSuchMethodException ex) {
@@ -75,7 +75,7 @@ final class MagicBlood {
                 }
             }
         }
-        LogManager.getLogger(Industry.ID).info("灵枢血魔法已接入血祭坛 {}、炼金术 {}、绑定仪式 {} 条",
+        LogManager.getLogger(Industry.ID).info("术式血魔法已接入血祭坛 {}、炼金术 {}、绑定仪式 {} 条",
             new Object[]{altars, mixtures, bindings});
     }
 

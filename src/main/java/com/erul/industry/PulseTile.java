@@ -74,7 +74,7 @@ public final class PulseTile extends IndustryController<PulseTile> implements IS
             .beginStructureBlock(95,41,95,true).addController("正面朝外，距底面 20 格")
             .addStructureInfo("主控上下各留 20 格，圆心上下各留 26 格。推荐 Y=96。")
             .addStructureInfo("点「安装位」高亮六处稳定器侧挂位。保持主环与附属舱加载。")
-            .addEnergyHatch("UIV+ · 面板两侧 12 处可换仓，支持状态检测仓",1).toolTipFinisher();
+            .addEnergyHatch("UIV+  面板两侧 12 处可换仓，支持状态检测仓",1).toolTipFinisher();
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity b,ForgeDirection s,ForgeDirection f,int c,boolean a,boolean r){
         return new ITexture[]{s==f?SubspaceBlocks.Front.PULSE.texture(a):casing};

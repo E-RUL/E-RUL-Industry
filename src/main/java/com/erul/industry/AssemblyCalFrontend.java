@@ -13,7 +13,7 @@ final class AssemblyCalFrontend extends RecipeMapFrontend {
 
     @Override @SideOnly(Side.CLIENT)
     protected void drawSpecialInfo(RecipeDisplayInfo info) {
-        info.drawText("天枢研发后免电路印刻");
-        info.drawText("同料多解请锁定产物或写经纬样板");
+        info.drawText("研究后免电路印刻");
+        info.drawText("同料多解请锁定产物或写超集成样板");
     }
 }

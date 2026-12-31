@@ -547,7 +547,7 @@ public final class HaloClient {
                 boolean allow=!cfg.allowsHeld(c.ability);
                 cfg.setHeld(c.ability,allow);
                 send(Halo.SET_HELD,c.ability.ordinal(),allow?1:0);
-                notice(c.ability.label+(allow?" · 非空手可用":" · 仅空手可用"));
+                notice(c.ability.label+(allow?"，非空手可用":"，仅空手可用"));
                 rebuild();
                 break;
             case BINDING:
@@ -575,12 +575,12 @@ public final class HaloClient {
                 cfg.set(c.ability,state);
                 String text=c.ability.label+(state?"已开启":"已关闭");
                 if (state && c.ability==TELEPORT)
-                    text+=teleport.func_151463_i()==0?" · 请在控制设置绑定「传送至目标上方」":" · 传送键优先旅行锚，潜行只沿视线传送";
+                    text+=teleport.func_151463_i()==0?"，请在控制设置绑定「传送至目标上方」":"，传送键优先旅行锚，潜行只沿视线传送";
                 if (state && c.ability==CATALYST)
-                    text+=HaloRecipes.markerItem() instanceof HaloMarker?" · 经纬标记":" · 经纬与 TT 共用标记";
+                    text+=HaloRecipes.markerItem() instanceof HaloMarker?"，样板标记":"，超集成总成与 TT 共用标记";
                 if (state && (c.ability==STORE || c.ability==SUPPLY) && !cfg.aeBound)
-                    text+=" · ME 未绑定，请在采收或建造页点击绑定";
-                for (Ability a:Ability.ALL) if (a!=c.ability && (prior&a.bit())!=0 && !cfg.on(a)) text+=" · 已关闭"+a.label;
+                    text+="，ME 未绑定，请在采收或建造页点击绑定";
+                for (Ability a:Ability.ALL) if (a!=c.ability && (prior&a.bit())!=0 && !cfg.on(a)) text+="，已关闭"+a.label;
                 notice(text);
                 send(Halo.SWITCH,c.ability.ordinal(),state?1:0);
                 rebuild();
@@ -588,7 +588,7 @@ public final class HaloClient {
             case CHOICE:
                 set(c.key,c.id);
                 if (c.key==ALWAYS_BOOT) notice(c.id==1?"每次开环播放 10 秒加载":"仅首次开环播放 10 秒加载");
-                if (c.key==ENGINE || c.key==RATE || c.key==DURATION) notice("加速配置已更新 · 对目标重新施加后生效");
+                if (c.key==ENGINE || c.key==RATE || c.key==DURATION) notice("加速配置已更新，对目标重新施加后生效");
                 break;
             case SLIDE:
                 if (right) {
@@ -720,7 +720,7 @@ public final class HaloClient {
         boolean binding=session!=null && settings().aeBindingArmed;
         if (open ? booting() : !binding && now()>=messageUntil) return;
         int width=e.resolution.func_78326_a(), height=e.resolution.func_78328_b();
-        String closed=binding && now()>=messageUntil ? "等待绑定 · 空手 Shift＋右键 ME 设备或线缆" : message;
+        String closed=binding && now()>=messageUntil ? "等待绑定，空手 Shift＋右键 ME 设备或线缆" : message;
         renderer.hint(open ? hint() : closed,width,height,open);
     }
 
@@ -734,24 +734,24 @@ public final class HaloClient {
 
     private String hint() {
         if (now()<messageUntil) return message;
-        if (slide!=null) return slide.text+"  "+slide.key.display(dragValue)+" · 松开确认";
-        if (page==NUMBER) return "输入数值 · Enter 确认 · 点击返回取消";
+        if (slide!=null) return slide.text+"  "+slide.key.display(dragValue)+"，松开确认";
+        if (page==NUMBER) return "输入数值，Enter 确认，点击返回取消";
         if (pointerY<0) return "低头查看控制环";
         if (pointerY>=Panel.HEIGHT) return "抬头查看控制环";
-        if (aim!=null && aim.key==REACH && aim.kind==Panel.Kind.SLIDE) return "方块交互距离 · 0 恢复默认 · 左键拖动 · 右键输入";
-        if (aim!=null && aim.ability==MINING && page==MAIN) return "挖掘覆盖 · 左键调速度与等级 · 右键开关";
-        if (aim!=null && aim.kind==Panel.Kind.SLIDE) return "左键按住左右调节 · Shift 微调 · 右键输入数值";
-        if (aim!=null && aim.key==ALWAYS_BOOT) return "每次开环播放 10 秒加载 · 加载时点击可跳过";
-        if (aim!=null && aim.kind==Panel.Kind.HELD_OPTION) return aim.ability.label+" · 开启后主手拿着物品也能使用";
-        if (toolPage()) return "左侧选择工具 · 右侧单独设置持物可用";
-        if (aim!=null && aim.kind==Panel.Kind.TOOLS) return "点击选择 GT 工具 · 每次启用一种";
-        if (aim!=null && aim.kind==Panel.Kind.TOOL_PIN) return "GT 工具 · "+aim.ability.label+" · 左键选工具 · 右键开关";
+        if (aim!=null && aim.key==REACH && aim.kind==Panel.Kind.SLIDE) return "方块交互距离，0 恢复默认，左键拖动，右键输入";
+        if (aim!=null && aim.ability==MINING && page==MAIN) return "挖掘覆盖，左键调速度与等级，右键开关";
+        if (aim!=null && aim.kind==Panel.Kind.SLIDE) return "左键按住左右调节，Shift 微调，右键输入数值";
+        if (aim!=null && aim.key==ALWAYS_BOOT) return "每次开环播放 10 秒加载，加载时点击可跳过";
+        if (aim!=null && aim.kind==Panel.Kind.HELD_OPTION) return aim.ability.label+"，开启后主手拿着物品也能使用";
+        if (toolPage()) return "左侧选择工具，右侧单独设置持物可用";
+        if (aim!=null && aim.kind==Panel.Kind.TOOLS) return "点击选择 GT 工具，每次启用一种";
+        if (aim!=null && aim.kind==Panel.Kind.TOOL_PIN) return "GT 工具，"+aim.ability.label+"，左键选工具，右键开关";
         if (aim!=null && aim.kind==Panel.Kind.BINDING) return settings().aeBindingArmed
-            ? "点击取消本次绑定" : "点击后 30 秒内收环 · 空手 Shift＋右键 ME 设备或线缆";
+            ? "点击取消本次绑定" : "点击后 30 秒内收环，空手 Shift＋右键 ME 设备或线缆";
         if (timingPage()) return aim!=null && aim.kind==Panel.Kind.TOGGLE
-            ? "时间加速 · 点击开关 · Shift＋滚轮调整倍率"
-            : "Shift＋滚轮调整倍率 · Shift＋右键施加 · Ctrl＋Shift＋右键取消自己的目标";
-        if (aim!=null && aim.kind==Panel.Kind.TOGGLE) return aim.text+" · 右键开关 · 左键详情";
-        return page==MAIN?"移动视角瞄准 · 右键开关 · 左键详情":"点击选择 · 返回上页";
+            ? "时间加速，点击开关，Shift＋滚轮调整倍率"
+            : "Shift＋滚轮调整倍率，Shift＋右键施加，Ctrl＋Shift＋右键取消自己的目标";
+        if (aim!=null && aim.kind==Panel.Kind.TOGGLE) return aim.text+"，右键开关，左键详情";
+        return page==MAIN?"移动视角瞄准，右键开关，左键详情":"点击选择，返回上页";
     }
 }

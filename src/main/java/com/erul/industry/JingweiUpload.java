@@ -31,7 +31,10 @@ public interface JingweiUpload extends IInterfaceViewable {
                 EssentiaWorks.Network.type()};
         return new IAEStackType<?>[]{AEItemStackType.ITEM_STACK_TYPE, AEFluidStackType.FLUID_STACK_TYPE};
     }
-    @Override default String getRawName() { return ((Jingwei)this).getLocalName(); }
+    @Override default String getRawName() {
+        Jingwei master = (Jingwei)this;
+        return master.alias.isEmpty() ? master.getLocalName() : master.alias;
+    }
     @Override default IChatComponent getNameSuffix() {
         TileEntity base = getTileEntity();
         if (base == null || base.func_145831_w() == null) return null;

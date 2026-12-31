@@ -28,7 +28,7 @@ final class Dosimeter extends Item {
     @Override @SideOnly(Side.CLIENT) @SuppressWarnings({"unchecked","rawtypes"})
     public void func_77624_a(ItemStack stack,EntityPlayer p,List lines,boolean advanced) {
         lines.add(net.minecraft.util.StatCollector.func_74838_a("item.erulindustry.dosimeter.tip"));
-        lines.add("§7右键 · 区块存量与趋势   潜行右键 · 9×9 热图");
+        lines.add("§7右键  区块存量与趋势   潜行右键  9×9 热图");
     }
     @Override public ItemStack func_77659_a(ItemStack stack,World w,EntityPlayer p) {
         if (w.field_72995_K || !(p instanceof EntityPlayerMP)) return stack;
@@ -45,7 +45,7 @@ final class Dosimeter extends Item {
         }
         n.func_74768_a("dim",dim); n.func_74768_a("cx",x); n.func_74768_a("cz",z); n.func_74772_a("points",amount);
         if (p.func_70093_af()) YaziSignal.map((EntityPlayerMP)p,stock,x,z);
-        else p.func_145747_a(new ChatComponentText("§d自由亚子 §7区块 ["+x+", "+z+"] §f"+amount+" 点 · "+LEVEL[level(amount)]+" · "+trend));
+        else p.func_145747_a(new ChatComponentText("§d自由亚子 §7区块 ["+x+", "+z+"] §f"+amount+" 点  "+LEVEL[level(amount)]+"  "+trend));
         return stack;
     }
 }

@@ -35,7 +35,10 @@ final class MagicLedger implements FactoryCharge {
     MagicLedger(Map<String, Integer> prices, Source source) {
         this.prices = prices;
         this.source = source;
-        for (String key : prices.keySet()) assets.put(key, new LinkedHashMap<>());
+        for (String key : prices.keySet()) {
+            assets.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
+            if (primalVis(key)) assets.computeIfAbsent(essence(key), ignored -> new LinkedHashMap<>());
+        }
     }
 
     void offer(String key, Object identity, Account account) {
@@ -43,30 +46,60 @@ final class MagicLedger implements FactoryCharge {
         if (pool != null) pool.putIfAbsent(identity, account);
     }
 
+    java.util.Set<String> keys() { return assets.keySet(); }
+    private static boolean primalVis(String key) {
+        if (!key.startsWith(MagicCost.VIS)) return false;
+        switch (key.substring(2)) {
+            case "aer": case "terra": case "ignis": case "aqua": case "ordo": case "perditio": return true;
+            default: return false;
+        }
+    }
+    private static String essence(String vis) { return MagicCost.ESSENCE + vis.substring(2); }
+
+    // Prices have already had relic waivers applied. Only a batch's remaining centi-Vis is rounded.
+    private final Map<String, Long> bill = new LinkedHashMap<>();
+    private boolean plan(int count, Map<String, Long> balances) {
+        bill.clear();
+        for (Map.Entry<String, Integer> fee : prices.entrySet()) {
+            String key = fee.getKey();
+            long due = (long) count * fee.getValue();
+            if (primalVis(key)) {
+                long paid = Math.min(due, balances.get(key));
+                if (paid < due) bill.merge(essence(key), (due - paid + 99) / 100, Math::addExact);
+                due = paid;
+            }
+            if (due > 0) bill.merge(key, due, Math::addExact);
+        }
+        for (Map.Entry<String, Long> line : bill.entrySet()) {
+            long missing = line.getValue() - balances.get(line.getKey());
+            if (missing > 0) {
+                failure = MagicCost.unit(line.getKey()) + " 缺 " + missing;
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Override public int available(int limit) {
         if (sealed || limit <= 0) return 0;
         try {
             for (Map<Object, Account> pool : assets.values()) pool.clear();
             String error = source.collect(this);
-            if (error != null) {
-                failure = error;
-                return 0;
-            }
-            int possible = limit;
-            for (Map.Entry<String, Integer> fee : prices.entrySet()) {
-                long need = (long) possible * fee.getValue();
+            if (error != null) { failure = error; return 0; }
+            Map<String, Long> balances = new LinkedHashMap<>();
+            for (String key : keys()) {
                 long total = 0;
-                for (Account account : assets.get(fee.getKey()).values()) {
-                    total += Math.max(0, account.balance());
-                    if (total >= need) break;
-                }
-                if (total < need) {
-                    possible = (int) (total / fee.getValue());
-                    failure = MagicCost.unit(fee.getKey()) + "不足";
-                    if (possible == 0) break;
-                }
+                for (Account account : assets.get(key).values()) total += Math.max(0, account.balance());
+                balances.put(key, total);
             }
-            return possible;
+            if (plan(limit, balances)) return limit;
+            int lo = 0, hi = limit;
+            while (hi - lo > 1) {
+                int mid = lo + (hi - lo) / 2;
+                if (plan(mid, balances)) lo = mid;
+                else hi = mid;
+            }
+            return lo;
         } catch (RuntimeException | LinkageError unavailable) {
             failure = "魔法资源离线";
             return 0;
@@ -77,8 +110,8 @@ final class MagicLedger implements FactoryCharge {
         if (sealed || count <= 0 || available(count) != count) return false;
         sealed = true;
         try {
-            for (Map.Entry<String, Integer> fee : prices.entrySet()) {
-                long due = (long) count * fee.getValue();
+            for (Map.Entry<String, Long> fee : bill.entrySet()) {
+                long due = fee.getValue();
                 for (Account account : assets.get(fee.getKey()).values()) {
                     int part = (int) Math.min(due, Math.max(0, account.balance()));
                     if (part == 0) continue;

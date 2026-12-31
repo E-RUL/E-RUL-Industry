@@ -238,7 +238,7 @@ final class BioProcesses {
             int slots = 1;
             for (int j = 0; j < i; j++) if (same(recipe.mInputs[j], sample)) slots++;
             if (!hasSample(machine, sample, slots))
-                return FactoryCharge.blocked("普通输入总线需 " + slots + " 槽 DNA 数据球 · " + sample.func_82833_r());
+                return FactoryCharge.blocked("普通输入总线需 " + slots + " 槽 DNA 数据球  " + sample.func_82833_r());
         }
         return FactoryCharge.NONE;
     }

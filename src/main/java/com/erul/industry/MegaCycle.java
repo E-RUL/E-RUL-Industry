@@ -36,6 +36,12 @@ final class MegaCycle {
     private final UUID owner;
     private final long voltage;
     private int coilHeat = -1;
+    // Record actual advances, including a job's last tick before it is removed.
+    // A manual extraction is provisional until GT commits its stocking hatches.
+    private int advancedMagic, manualMagic;
+
+    int magicProcesses() { return advancedMagic; }
+
     private final int lanes, parallel, speed, percent;
     private final Set<Long> occupied = new HashSet<>();
     private final Set<MTEHatchInputBeamline> busy = new HashSet<>();
@@ -66,7 +72,7 @@ final class MegaCycle {
     private void blocked(int stage, State state, String message) {
         if (waiting != IDLE && waiting != STOCK) return;
         waiting = state;
-        detail = machine.stage(stage) + " · " + (message == null || message.isEmpty() ? MegaIndustry.reason(state) : message);
+        detail = machine.stage(stage) + "  " + (message == null || message.isEmpty() ? MegaIndustry.reason(state) : message);
     }
 
     private boolean pay(BigInteger power, BigInteger startup) {
@@ -133,6 +139,7 @@ final class MegaCycle {
             if (!pay(demand, BigInteger.ZERO)) { job.state = GRID; continue; }
             if (input != null) busy.add(input);
             job.advance(input);
+            if (machine.kind == Kind.MAGIC) advancedMagic |= ArcaneState.process(job.table);
         }
     }
 
@@ -142,7 +149,7 @@ final class MegaCycle {
             for (FactoryPort.Order order : ((FactoryPort) hatch).ready(machine.maps)) {
                 if (!space()) return;
                 int stage = Arrays.asList(machine.maps).indexOf(order.map());
-                if (stage >= 0) start(stage, order.recipe(), hatch, order, null, null);
+                if (stage >= 0) start(stage, order.recipe(), hatch, order, null, null, "", Integer.MAX_VALUE);
             }
         }
     }
@@ -155,12 +162,17 @@ final class MegaCycle {
 
     boolean manual() {
         queriedManual = true;
-        if (!machine.manualEnabled()) { waitFor(CHOOSE); return false; }
-        machine.choices.clear();
+        machine.ordinary.choices.clear();
+        for (MegaInput input : machine.sockets.values()) input.choices.clear();
         int before = machine.jobs.size();
         for (IDualInputHatch hatch : machine.mDualInputHatches) {
             if (!space()) break;
             if (hatch instanceof FactoryPort || !MegaIndustry.live(hatch)) continue;
+            MegaInput source = MegaInput.patterned(hatch) ? machine.sockets.get(MegaInput.id(hatch)) : machine.ordinary;
+            if (source == null || source != machine.ordinary && source.port != hatch || source.stage(machine) < 0) {
+                waitFor(CHOOSE);
+                continue;
+            }
             ItemStack[] common = hatch.getSharedItems();
             Iterator<? extends IDualInputInventory> inputs = hatch.inventories();
             while (space() && inputs.hasNext()) {
@@ -168,15 +180,32 @@ final class MegaCycle {
                 if (inventory == null || inventory.isEmpty()) continue;
                 ItemStack[] items = inventory.getItemInputs();
                 if (items == null) items = new ItemStack[0];
+                FluidStack[] liquids = inventory.getFluidInputs();
+                PatternRoute.Active active = null;
+                if (source != machine.ordinary) {
+                    appeng.api.networking.crafting.ICraftingPatternDetails details = MegaInput.details(inventory);
+                    if (details == null) {
+                        blocked(source.stage(machine), STOCK, "总成未提供活动样板，已保留投料");
+                        continue;
+                    }
+                    try {
+                        active = new PatternRoute.Active(details, items, liquids, common,
+                            inventory.getClass().getName().equals(
+                                "com.xyp.gtneverreset.common.machine.hatch.CircuitMEPatternBuffer$CircuitSlot"));
+                    } catch (RuntimeException | LinkageError e) {
+                        blocked(source.stage(machine), STOCK, "样板账单不可读，已保留投料");
+                        continue;
+                    }
+                }
                 if (common != null && common.length != 0) {
                     int n = items.length;
                     items = Arrays.copyOf(items, n + common.length);
                     System.arraycopy(common, 0, items, n, common.length);
                 }
-                query(items, inventory.getFluidInputs());
+                query(source, items, liquids, active);
             }
         }
-        if (space() && (!machine.mInputBusses.isEmpty() || !machine.mInputHatches.isEmpty())) {
+        if (space() && machine.manualEnabled() && (!machine.mInputBusses.isEmpty() || !machine.mInputHatches.isEmpty())) {
             List<ItemStack> items = machine.getStoredInputs();
             List<FluidStack> fluids = machine.getStoredFluids();
             if (machine.getRecipeMap() == RecipeMaps.fluidSolidifierRecipes) {
@@ -184,18 +213,24 @@ final class MegaCycle {
                     if (!(hatch instanceof MTEHatchSolidifier) || !hatch.isValid() || hatch.getFluid() == null) continue;
                     MTEHatchSolidifier solidifier = (MTEHatchSolidifier) hatch;
                     List<ItemStack> local = new ArrayList<>(solidifier.getNonConsumableItems());
-                    query(local.toArray(new ItemStack[0]), new FluidStack[]{hatch.getFluid()});
+                    query(machine.ordinary, local.toArray(new ItemStack[0]), new FluidStack[]{hatch.getFluid()});
                 }
             }
-            if (space()) query(items.toArray(new ItemStack[0]), fluids.toArray(new FluidStack[0]));
+            if (space()) query(machine.ordinary, items.toArray(new ItemStack[0]), fluids.toArray(new FluidStack[0]));
         }
         return machine.jobs.size() > before;
     }
 
-    private void query(ItemStack[] items, FluidStack[] fluids) {
+    private void query(MegaInput source, ItemStack[] items, FluidStack[] fluids) {
+        query(source, items, fluids, null);
+    }
+
+    private void query(MegaInput source, ItemStack[] items, FluidStack[] fluids, PatternRoute.Active active) {
         if (fluids == null) fluids = new FluidStack[0];
         if (items.length == 0 && fluids.length == 0) return;
-        RecipeMap<?> map = machine.getRecipeMap();
+        int stage = source.stage(machine);
+        if (stage < 0) return;
+        RecipeMap<?> map = machine.maps[stage];
         java.util.stream.Stream<GTRecipe> candidatesStream;
         if (EssentiaWorks.handles(map)) candidatesStream = EssentiaWorks.recipes(items);
         else {
@@ -205,18 +240,42 @@ final class MegaCycle {
                 BioProcesses.laboratory(items, machine.getControllerSlot(), false), candidatesStream);
         }
         Iterator<GTRecipe> matches = candidatesStream.iterator();
-        if (!matches.hasNext()) return;
-        if (AssemblyWorks.selectable(map)) {
+        if (!matches.hasNext()) {
+            if (source != machine.ordinary) blocked(stage, STOCK, "所选工艺无可用配方，请核对投料数量与选择电路");
+            return;
+        }
+        int limit = Integer.MAX_VALUE;
+        if (active != null) {
+            PatternRoute selected = null;
+            while (matches.hasNext()) {
+                GTRecipe row = matches.next();
+                if (!AssemblyWorks.active(row)) continue;
+                PatternRoute route = active.route(map, row);
+                if (route == null) continue;
+                if (selected != null && !selected.key.equals(route.key)) {
+                    blocked(stage, CHOOSE, "样板仍有多解，请核对选择电路与工艺");
+                    return;
+                }
+                selected = route;
+            }
+            if (selected == null) {
+                blocked(stage, STOCK, "当前样板的产物或单份用料与工艺不符");
+                return;
+            }
+            limit = active.limit(selected);
+            if (limit <= 0) { blocked(stage, STOCK, "等待当前样板的完整投料"); return; }
+            matches = java.util.Collections.singleton(selected.recipe).iterator();
+        } else if (AssemblyWorks.selectable(map)) {
             java.util.Map<String, GTRecipe> candidates = new java.util.LinkedHashMap<>();
             matches.forEachRemaining(r -> {
                 if (!AssemblyWorks.active(r) || r.mOutputs.length == 0 || r.mOutputs[0] == null) return;
                 String key = RecipeIdentity.key(map, r);
                 candidates.put(key, r);
-                machine.choices.put(key, r.mOutputs[0].func_82833_r() + " ×" + r.mOutputs[0].field_77994_a);
+                source.choices.put(key, r.mOutputs[0].func_82833_r() + " ×" + r.mOutputs[0].field_77994_a);
             });
-            if (!machine.lockedRecipe.isEmpty()) candidates.keySet().retainAll(java.util.Collections.singleton(machine.lockedRecipe));
+            if (!source.lockedRecipe.isEmpty() && (source == machine.ordinary || candidates.size() > 1)) candidates.keySet().retainAll(java.util.Collections.singleton(source.lockedRecipe));
             if (candidates.size() != 1) {
-                blocked(machine.selected, CHOOSE, candidates.isEmpty() ? "锁定产物与投料不符" : "同料多解 · 在主控上方选方并锁定");
+                blocked(stage, CHOOSE, candidates.isEmpty() ? "锁定产物与投料不符" : "同料多解，请在主控上方选方并锁定");
                 return;
             }
             matches = candidates.values().iterator();
@@ -230,7 +289,7 @@ final class MegaCycle {
             int before = fluid.amount;
             undoLocal.push(() -> fluid.amount = before);
         }
-        while (space() && matches.hasNext()) start(machine.selected, matches.next(), null, null, items, fluids);
+        while (space() && matches.hasNext()) start(stage, matches.next(), null, null, items, fluids, source.id, limit);
     }
 
     private State special(int stage, RecipeMap<?> map, GTRecipe recipe) {
@@ -272,7 +331,7 @@ final class MegaCycle {
     }
 
     private void start(int stage, GTRecipe recipe, IDualInputHatch port, FactoryPort.Order order,
-            ItemStack[] items, FluidStack[] fluids) {
+            ItemStack[] items, FluidStack[] fluids, String socket, int slotLimit) {
         RecipeMap<?> map = machine.maps[stage];
         if (recipe == null || !recipe.mEnabled || recipe.mFakeRecipe || recipe.mEUt <= 0 || recipe.mDuration <= 0
                 || recipe.getRecipeCategory() != null && recipe.getRecipeCategory().recipeMap != map) return;
@@ -281,7 +340,7 @@ final class MegaCycle {
         long key = MegaJob.key(MegaStages.keySlot(map), recipe);
         if (occupied.contains(key)) return;
         if (!ResearchHub.unlocked(machine, map)) {
-            blocked(stage, RESEARCH, "请在天枢研发" + MegaStages.title(map));
+            blocked(stage, RESEARCH, "未研发" + MegaStages.title(map));
             return;
         }
         // Cap and team efficiency only affect the bill. A single recipe must fit the installed hatch first.
@@ -298,8 +357,12 @@ final class MegaCycle {
         long duration = MegaMath.duration(recipe.mDuration, speed);
         BigInteger prepaid = map == StellarProcesses.mixer() ? StellarProcesses.mixerCost(recipe) : null;
         BigInteger energy = map == StellarProcesses.plasma() ? BigInteger.valueOf((long) recipe.mEUt * recipe.mDuration) : null;
-        int max = MegaProduct.capacity(recipe, capacity(recipe, ignition, duration, prepaid, energy));
-        if (max <= 0) return;
+        int max = Math.min(slotLimit, MegaProduct.capacity(recipe, capacity(recipe, ignition, duration, prepaid, energy)));
+        if (max <= 0) {
+            if (ignition > 0) detail = "点火预付 " + ignition + " EU";
+            else if (prepaid != null) detail = "每份预付 " + prepaid + " EU";
+            return;
+        }
         int count = order != null ? order.available(max) : (int) recipe.maxParallelCalculatedByInputs(max, fluids, items);
         count = Math.min(max, count);
         if (count <= 0) { waitFor(STOCK); return; }
@@ -327,6 +390,7 @@ final class MegaCycle {
         BigInteger power = MegaMath.plasmaPower(total, 1, duration);
         // Roll once before debiting anything. No recipe lookup, re-roll or secondary charge on reload.
         MegaJob job = new MegaJob(key, stage, count, recipe, power, ignition, duration, need, origin, paid, map);
+        job.input = socket;
         long remainder = total.remainder(BigInteger.valueOf(duration)).longValue();
         if (remainder > 0) job.highTicks = remainder;
         if (!pay(power, paid.add(BigInteger.valueOf(ignition)))) { waitFor(GRID); return; }
@@ -341,6 +405,11 @@ final class MegaCycle {
         }
         if (!claimed) { waitFor(STOCK); return; }
         job.advance(input);
+        if (machine.kind == Kind.MAGIC) {
+            int bit = ArcaneState.process(job.table);
+            if (order == null) manualMagic |= bit;
+            else advancedMagic |= bit;
+        }
         machine.jobs.add(job);
         if (order == null) pending.push(extra);
         else extra.finish();
@@ -371,11 +440,14 @@ final class MegaCycle {
 
     void commitManual() {
         while (!pending.isEmpty()) pending.removeLast().finish();
+        advancedMagic |= manualMagic;
+        manualMagic = 0;
         undoLocal.clear();
     }
 
     // GT can reject a stocking hatch extraction in endRecipeProcessing after input simulation succeeded.
     void rollback(int start) {
+        manualMagic = 0;
         undoLocal.forEach(Runnable::run);
         if (machine.jobs.size() == start) return;
         while (machine.jobs.size() > start) {

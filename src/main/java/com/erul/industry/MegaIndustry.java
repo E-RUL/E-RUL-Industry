@@ -18,7 +18,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.GTValues;
-import gregtech.api.enums.Textures.BlockIcons;
 import gregtech.api.enums.VoidingMode;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
@@ -27,13 +26,13 @@ import gregtech.api.metatileentity.implementations.MTEHatchInput;
 import gregtech.api.metatileentity.implementations.MTEHatchInputBus;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.check.CheckRecipeResult;
-import gregtech.api.render.TextureFactory;
 import gregtech.api.structure.StructureChecker;
 import gregtech.api.util.MultiblockTooltipBuilder;
 import gregtech.api.util.shutdown.ShutDownReason;
 import gregtech.api.util.shutdown.ShutDownReasonRegistry;
 import gregtech.common.tileentities.machines.IDualInputHatch;
 import gtnhlanth.common.hatch.MTEHatchInputBeamline;
+import io.netty.buffer.ByteBuf;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,19 +55,56 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     static final int UNLIMITED = 23;
     final FactoryUpgrades upgrades = new FactoryUpgrades();
     final List<MTEHatchInputBeamline> beams = new ArrayList<>();
+    final java.util.Set<net.minecraft.tileentity.TileEntity> panelPorts = new java.util.HashSet<>();
     final List<net.minecraft.tileentity.TileEntity> essentiaOutputs = new ArrayList<>();
     final List<MTEHatch> auxiliaries = new ArrayList<>();
     private static final RecipeMap<?>[] NONE = new RecipeMap<?>[0];
     private final List<FactoryPort> linked = new ArrayList<>();
     private long nextHeartbeat;
     private String unavailable;
-    boolean useSubstitute;
     int bioGlass;
-    final java.util.Map<String,String> choices = new java.util.LinkedHashMap<>();
-    String lockedRecipe = "", lockedProduct = "";
+    final MegaInput ordinary = new MegaInput("");
+    final java.util.Map<String,MegaInput> sockets = new java.util.LinkedHashMap<>();
+    private boolean legacyInputs;
     String detail = "";
     final List<MegaJob> jobs = new ArrayList<>();
     final Kind kind;
+    private int generation = 28;
+    private byte workingGeneration;
+    private int magicState, advancedMagic;
+
+    boolean magicFormed() { return (magicState & ArcaneState.FORMED) != 0; }
+    int magicProcesses() { return magicFormed() ? magicState & ArcaneState.PROCESSES : 0; }
+
+    // GT carries the same three bytes for an initial chunk description and later
+    // state changes. No animation clock, per-tick broadcasts or saved visual NBT.
+    @Override public void writeToStream(ByteBuf data) {
+        super.writeToStream(data);
+        if (kind == Kind.MAGIC) data.writeMedium(magicState);
+    }
+
+    @Override public void readFromStream(ByteBuf data) {
+        super.readFromStream(data);
+        if (kind == Kind.MAGIC) magicState = data.readableBytes() >= 3 ? data.readUnsignedMedium() : 0;
+    }
+
+    private void updateMagic(IGregTechTileEntity base) {
+        int next = mMachine && generation == 28 ? ArcaneState.FORMED : 0;
+        if (next != 0 && workingGeneration == 28) next |= advancedMagic;
+        if (next != magicState) {
+            magicState = next;
+            base.issueTileUpdate();
+        }
+    }
+
+
+    int effectGeneration() { return workingGeneration; }
+
+    @Override public byte getUpdateData() { return workingGeneration; }
+
+    @Override public void onValueUpdate(byte data) {
+        workingGeneration = data>=26 && data<=28 ? data : 0;
+    }
     RecipeMap<?>[] maps;
     int selected, limit = Integer.MAX_VALUE, powerStep = UNLIMITED;
     State status = STRUCTURE, waiting = IDLE;
@@ -121,7 +157,6 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
         return text(kind.key + (kind == Kind.NIGHT || kind == Kind.STAR || kind == Kind.SKY ? ".process" : ".special"));
     }
     String stage(int index) { return index >= 0 && index < maps.length ? MegaStages.title(maps[index]) : text("choose"); }
-    boolean substitute() { return kind == Kind.MAGIC && useSubstitute && ResearchHub.substitute(this); }
     boolean manualEnabled() { return unavailable == null && maps.length != 0; }
 
     private MegaIndustry(Kind kind) {
@@ -151,10 +186,14 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     }
     @Override public IStructureDefinition<MegaIndustry> getStructureDefinition() { return MegaShape.get(kind); }
     @Override public void construct(ItemStack stack, boolean hints) {
+        // Construction tools may also call this on complete older plants.
+        IGregTechTileEntity base=getBaseMetaTileEntity();
+        if (!hints && base!=null && MegaShape.generation(this,base)!=28) return;
         buildPiece(kind.key, stack, hints, kind.width / 2, kind.top(), 0);
     }
     @Override public int survivalConstruct(ItemStack stack, int budget, ISurvivalBuildEnvironment env) {
-        return mMachine ? -1 : survivalBuildPiece(kind.key, stack, kind.width / 2, kind.top(), 0, budget, env, false, true);
+        if (mMachine || MegaShape.generation(this,getBaseMetaTileEntity()) != 28) return -1;
+        return survivalBuildPiece(kind.key, stack, kind.width / 2, kind.top(), 0, budget, env, false, true);
     }
     @Override public void clearHatches() {
         super.clearHatches();
@@ -169,17 +208,18 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     }
 
     private boolean shape(IGregTechTileEntity base) {
-        if (inspection == null) return checkPiece(kind.key, kind.width / 2, kind.top(), 0);
+        String piece = kind.piece(generation);
+        if (inspection == null) return checkPiece(piece, kind.half(generation), kind.top(generation), 0);
         StructureChecker<MegaIndustry> checker = inspection.checker(this);
-        getStructureDefinition().iterate(kind.key, base.getWorld(), getExtendedFacing(), base.getXCoord(),
-            base.getYCoord(), base.getZCoord(), kind.width / 2, kind.top(), 0, checker);
+        getStructureDefinition().iterate(piece, base.getWorld(), getExtendedFacing(), base.getXCoord(),
+            base.getYCoord(), base.getZCoord(), kind.half(generation), kind.top(generation), 0, checker);
         return checker.success;
     }
 
     private boolean loaded(IGregTechTileEntity base) {
         int[] a = new int[3], b = new int[3];
-        getExtendedFacing().getWorldOffset(new int[]{-kind.width / 2, 0, 0}, a);
-        getExtendedFacing().getWorldOffset(new int[]{kind.width / 2, 0, kind.depth - 1}, b);
+        getExtendedFacing().getWorldOffset(new int[]{-kind.half(generation), 0, 0}, a);
+        getExtendedFacing().getWorldOffset(new int[]{kind.half(generation), 0, kind.depth(generation) - 1}, b);
         int x = base.getXCoord(), z = base.getZCoord();
         int right = (x + Math.max(a[0], b[0])) >> 4, back = (z + Math.max(a[2], b[2])) >> 4;
         for (int i = (x + Math.min(a[0], b[0])) >> 4; i <= right; i++) {
@@ -212,7 +252,7 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     static String recipeVoltage(int eut) {
         int tier = 0;
         while (tier + 1 < GTValues.V.length && GTValues.V[tier] < eut) tier++;
-        return GTValues.VN[tier] + " · " + eut + " EU/t";
+        return GTValues.VN[tier] + "  " + eut + " EU/t";
     }
 
     @Override public boolean checkMachine(IGregTechTileEntity base, ItemStack stack) {
@@ -220,18 +260,46 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
         auxiliaries.clear();
         essentiaOutputs.clear();
         bioGlass = Integer.MAX_VALUE;
+        generation = MegaShape.generation(this,base);
         if (!loaded(base)) status = UNLOADED;
         else if (!shape(base)) status = STRUCTURE;
         else if (hatchTier() < kind.tier) status = NEED_ENERGY;
         else if (mInputBusses.isEmpty() && mInputHatches.isEmpty() && mDualInputHatches.isEmpty()) status = NEED_INPUT;
         else if (mOutputBusses.isEmpty() && mOutputHatches.isEmpty() && essentiaOutputs.isEmpty() && !hasPort()) status = NEED_OUTPUT;
         else {
+            if (kind == Kind.MAGIC) OutputPanel.update(this, true);
+            bindInputs();
             status = IDLE;
             nextHeartbeat = 0;
             return true;
         }
+        workingGeneration = 0;
         disconnect();
         return false;
+    }
+
+    // Migrate existing lines once, at the first complete structure. Never inspect or move their patterns.
+    void bindInputs() {
+        java.util.Map<String,MegaInput> found = new java.util.TreeMap<>();
+        for (IDualInputHatch h : mDualInputHatches) {
+            if (!MegaInput.patterned(h)) continue;
+            String key = MegaInput.id(h);
+            MegaInput input = sockets.get(key);
+            if (input == null) {
+                input = new MegaInput(key);
+                if (legacyInputs && manualEnabled()) {
+                    input.table = maps[selected].unlocalizedName;
+                    input.lockedRecipe = ordinary.lockedRecipe;
+                    input.lockedProduct = ordinary.lockedProduct;
+                }
+            }
+            if (input.port != h) { input.port = h; input.revision++; input.choices.clear(); }
+            found.put(key,input);
+        }
+        if (legacyInputs || !sockets.keySet().equals(found.keySet())) func_70296_d();
+        sockets.clear();
+        sockets.putAll(found);
+        legacyInputs = false;
     }
 
     private boolean hasPort() {
@@ -247,6 +315,7 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     }
 
     private void disconnect() {
+        if (!panelPorts.isEmpty()) OutputPanel.update(this, false);
         for (FactoryPort port : linked) port.heartbeat(this, NONE);
         linked.clear();
         nextHeartbeat = 0;
@@ -296,7 +365,7 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
         return BioProcesses.lab(route) || EssentiaWorks.handles(route) ? null : route;
     }
 
-    private int stageIndex(String name) {
+    int stageIndex(String name) {
         for (int i = 0; i < maps.length; i++) if (maps[i].unlocalizedName.equals(name)) return i;
         return -1;
     }
@@ -309,9 +378,9 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
 
     void select(int index) {
         unavailable = null;
+        ordinary.revision++;
         if (selected != index) {
-            choices.clear();
-            lockedRecipe = lockedProduct = "";
+            ordinary.clear();
         }
         selected = index;
         RecipeMap<?> route = inputFilter();
@@ -324,16 +393,32 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
         return step == UNLIMITED ? BigInteger.ONE.shiftLeft(128) : BigInteger.valueOf(GTValues.V[kind.tier]).shiftLeft(step * 2);
     }
 
+    // GT multiblocks normally opt out of client ticks. Keep the local view alive only
+    // for advancing jobs and the passive array of a formed Arcana controller.
+    @Override public boolean needsClientTick() { return true; }
+
     @Override public void onPostTick(IGregTechTileEntity base, long tick) {
+        if (base.isServerSide()) {
+            workingGeneration = 0;
+            advancedMagic = 0;
+        }
         if (base.isServerSide() && status == UNLOADED && tick % 40 == 0 && loaded(base)) checkStructure(true, base);
         super.onPostTick(base, tick);
         if (base.isServerSide()) {
+            if (kind == Kind.MAGIC) updateMagic(base);
+            if (kind == Kind.MAGIC && tick % 40 == 0 && (!panelPorts.isEmpty() || !essentiaOutputs.isEmpty())) OutputPanel.update(this, mMachine);
             if (mMachine) heartbeat(tick);
             else if (!linked.isEmpty()) disconnect();
+        } else if (workingGeneration != 0 || magicFormed()) {
+            trackEffects();
         }
     }
 
+    @SideOnly(Side.CLIENT)
+    private void trackEffects() { MegaEffects.track(this); }
+
     @Override public void stopMachine(ShutDownReason reason) {
+        workingGeneration = 0;
         if (reason == ShutDownReasonRegistry.STRUCTURE_INCOMPLETE) {
             clearDisplay();
             return;
@@ -376,6 +461,10 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
                 nextManual = tick + (committed ? 1 : 10);
             }
             if (cycle.finish()) nextManual = 0;
+            if (kind == Kind.MAGIC) advancedMagic = cycle.magicProcesses();
+            // finish() publishes the first job advanced this tick, including prepaid
+            // jobs and the final tick before delivery. A blocked delivery has no progress.
+            if (mMachine && mMaxProgresstime > 0 && status == RUNNING) workingGeneration = (byte)generation;
         } finally { cycle = null; }
     }
 
@@ -386,7 +475,8 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
 
     @Override protected String shortStatus() {
         if (status == NEED_ENERGY) return minimumTier() + " " + reason(status);
-        return reason(mMachine && !getBaseMetaTileEntity().isAllowedToWork() ? OFF : status);
+        if (mMachine && !getBaseMetaTileEntity().isAllowedToWork()) return reason(OFF);
+        return status != RUNNING && !detail.isEmpty() ? detail : reason(status);
     }
     // GT caches a builder per MTE id, sometimes before the final recipe publication.
     private static final class StageTooltip extends MultiblockTooltipBuilder {
@@ -413,35 +503,21 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
         List<String> types = MegaStages.typeLines(kind);
         MultiblockTooltipBuilder tip = new StageTooltip(kind).addMachineType(types.get(0));
         for (int i = 1; i < types.size(); i++) tip.addInfo("    " + types.get(i));
-        if (kind == Kind.MAGIC) tip.addInfo("点击主控的「普通仓」工段名查看全部工艺");
         tip.addInfo(text(kind.key + (kind == Kind.STAR || kind == Kind.NIGHT ? ".intro" : ".tip")))
-            .addInfo(text("operation")).beginStructureBlock(kind.width, kind.height, kind.depth, true)
+            .beginStructureBlock(kind.width, kind.height, kind.depth, true)
             .addController(text("controller")).addStructureInfo(text("wiring"))
-            .addStructureInfo(feature(kind)).addStructureInfo(text("research"));
+            .addStructureInfo(feature(kind)).addStructureInfo(text("research")).addStructureInfo(text("operation"));
         if (kind == Kind.MATTER) tip.addStructureInfo("六处无尽或永恒线圈按最低温度运行。")
             .addStructureInfo("培养槽：每罐朝前玻璃窗左三格、高 10 格的位置为硼玻璃检定点；辐射仓装于通用仓位。")
             .addStructureInfo("生物实验模块和菌种培养皿放主控槽。DNA 保留样本放普通输入总线。");
         return tip.addEnergyHatch(GTValues.VN[kind.tier] + "+ " + text("voltage"), 1)
             .addStructureHint(MegaShape.ports(kind), 1).toolTipFinisher();
     }
-    @Override public ITexture[] getTexture(IGregTechTileEntity base, ForgeDirection side, ForgeDirection front,
+    @Override @SideOnly(Side.CLIENT)
+    public ITexture[] getTexture(IGregTechTileEntity base, ForgeDirection side, ForgeDirection front,
             int color, boolean active, boolean redstone) {
         if (side != front) return new ITexture[]{PulseTile.casing};
-        if (kind == Kind.NIGHT) return new ITexture[]{PulseTile.casing, TextureFactory.of(active
-            ? BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_ACTIVE : BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER)};
-        if (kind == Kind.STAR) return new ITexture[]{PulseTile.casing, TextureFactory.of(active
-            ? BlockIcons.OVERLAY_FRONT_SCANNER_ACTIVE : BlockIcons.OVERLAY_FRONT_SCANNER),
-            TextureFactory.builder().addIcon(active ? BlockIcons.OVERLAY_FRONT_SCANNER_ACTIVE_GLOW
-                : BlockIcons.OVERLAY_FRONT_SCANNER_GLOW).glow().build()};
-        if (kind == Kind.WORKS) return new ITexture[]{PulseTile.casing, TextureFactory.of(active
-            ? BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_ACTIVE : BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE)};
-        if (kind == Kind.MATTER) return new ITexture[]{PulseTile.casing, TextureFactory.of(active
-            ? BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER_ACTIVE : BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER)};
-        if (kind == Kind.MAGIC) return new ITexture[]{PulseTile.casing, TextureFactory.of(active
-            ? BlockIcons.OVERLAY_FRONT_MULTI_BREWERY_ACTIVE : BlockIcons.OVERLAY_FRONT_MULTI_BREWERY)};
-        if (!active) return new ITexture[]{PulseTile.casing, TextureFactory.of(BlockIcons.OVERLAY_FUSION3)};
-        return new ITexture[]{PulseTile.casing, TextureFactory.of(BlockIcons.OVERLAY_FUSION3),
-            TextureFactory.builder().addIcon(BlockIcons.OVERLAY_FUSION3_GLOW).glow().build()};
+        return MegaFaces.front(kind, active);
     }
 
     @Override public boolean onRightclick(IGregTechTileEntity base, EntityPlayer player) {
@@ -472,11 +548,16 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     private void saveController(NBTTagCompound tag) {
         upgrades.save(tag);
         tag.func_74768_a("megaStage", selected);
-        tag.func_74778_a("worksRecipe", lockedRecipe);
-        tag.func_74778_a("worksProduct", lockedProduct);
+        ordinary.write(tag);
+        NBTTagList inputs = new NBTTagList();
+        for (MegaInput input : sockets.values()) {
+            NBTTagCompound row = new NBTTagCompound();
+            input.write(row);
+            inputs.func_74742_a(row);
+        }
+        if (!legacyInputs) tag.func_74782_a("megaInputs", inputs);
         if (unavailable != null) tag.func_74778_a("megaTable", unavailable);
         else if (maps.length != 0) tag.func_74778_a("megaTable", maps[selected].unlocalizedName);
-        if (kind == Kind.MAGIC) tag.func_74757_a("megaSubstitute", useSubstitute);
         tag.func_74768_a("megaLimit", limit);
         tag.func_74768_a("megaPowerStep", powerStep);
         tag.func_74768_a("megaPowerBase", kind.tier);
@@ -495,13 +576,20 @@ public final class MegaIndustry extends IndustryController<MegaIndustry>
     @Override public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
         upgrades.load(tag);
-        lockedRecipe = tag.func_74779_i("worksRecipe");
-        lockedProduct = tag.func_74779_i("worksProduct");
+        ordinary.read(tag);
+        legacyInputs = tag.func_74764_b("megaStage") && !tag.func_74764_b("megaInputs");
+        sockets.clear();
+        NBTTagList inputs = tag.func_150295_c("megaInputs",10);
+        for (int i = 0; i < inputs.func_74745_c(); i++) {
+            NBTTagCompound row = inputs.func_150305_b(i);
+            MegaInput input = new MegaInput(row.func_74779_i("socket"));
+            input.read(row);
+            if (!input.id.isEmpty()) sockets.put(input.id,input);
+        }
         int old = tag.func_74762_e("megaStage");
         // Resolve legacy indices before filtering. Retired Star 2/3 wait for an explicit new selection.
         restoreStage(tag.func_74764_b("megaTable") ? tag.func_74779_i("megaTable")
             : tag.func_74764_b("megaStage") ? MegaStages.legacy(kind, old) : null);
-        useSubstitute = kind == Kind.MAGIC && tag.func_74767_n("megaSubstitute");
         limit = tag.func_74762_e("megaLimit");
         if (limit <= 0) limit = Integer.MAX_VALUE;
         // Old controllers started one GT tier higher. Keep their exact cap, including the old unlimited step.

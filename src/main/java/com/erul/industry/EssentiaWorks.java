@@ -102,8 +102,16 @@ final class EssentiaWorks {
         }
     }
 
+    // MessTech is optional. Its stand-alone output hatch implements TC's remainder-based
+    // container API. Never treat a normal input jar or a supply hatch as an output.
+    static boolean mess(Object tile) {
+        return tile != null && tile.getClass().getName().equals(
+            "com.MessTech.common.thaumcraft.MTEssentiaOutputHatchMETileEntity")
+            && tile instanceof thaumcraft.api.aspects.IAspectContainer;
+    }
+
     static boolean attach(MegaIndustry machine, TileEntity tile) {
-        if (!(tile instanceof MTEEssentiaOutputHatch) || tile.func_145837_r()) return false;
+        if (!(tile instanceof MTEEssentiaOutputHatch) && !mess(tile) || tile.func_145837_r()) return false;
         if (!machine.essentiaOutputs.contains(tile)) machine.essentiaOutputs.add(tile);
         return true;
     }
@@ -117,6 +125,17 @@ final class EssentiaWorks {
                     || !tile.func_145831_w().func_72899_e(tile.field_145851_c,tile.field_145848_d,tile.field_145849_e)
                     || tile.func_145831_w().func_147438_o(tile.field_145851_c,tile.field_145848_d,tile.field_145849_e) != tile) continue;
             int sent = (int) Math.min(remaining, 1 << 20);
+            if (mess(tile)) {
+                thaumcraft.api.aspects.IAspectContainer sink = (thaumcraft.api.aspects.IAspectContainer) tile;
+                if (simulate) {
+                    if (sink.doesContainerAccept(aspect)) remaining -= Math.min(sent, 1);
+                } else {
+                    int rest = sink.addToContainer(aspect, sent);
+                    if (rest >= 0 && rest <= sent) remaining -= sent - rest;
+                }
+                if (remaining == 0) break;
+                continue;
+            }
             MTEEssentiaOutputHatch hatch = (MTEEssentiaOutputHatch) tile;
             int accepted;
             if (Loader.isModLoaded("thaumicenergistics") && hatch instanceof MTEEssentiaOutputHatchME) {

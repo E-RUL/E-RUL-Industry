@@ -31,8 +31,8 @@ final class BayScreen extends IndustryScreen {
         card(11,B,119,D,face,edge);card(135,B,170,D,face,edge);
         adjust(B+3+gap,"活化投料",a,1,16,10);
         adjust(B+20+gap*2,"狂暴投料",r,0,a/4,30);
-        btn(16,B+D-18,109,15,has(GUARD)?"安全保护   /   开":"保护关闭 · 有失控风险",()->send(has(GUARD)?5:4));
-        text("下批   "+a+" ∶ "+r+"    × "+p,141,B+8+gap,72,ink);
+        btn(16,B+D-18,109,15,has(GUARD)?"安全保护   /   开":"保护关闭  有失控风险",()->send(has(GUARD)?5:4));
+        text("下批 "+a+"∶"+r+"  并行 "+p,141,B+8+gap,72,ink);
         label("预计 "+num(v[NEXT_OUT])+" 团",213,B+8+gap,85,9.4,gold,2);
         text("基础 "+num(2*a*p)+"   ×   "+pct(100+50d*v[BONUS]*r/a)+"   ×   "+(v[BayMenu.STAGE]==3?100:50)+"%",141,B+20+gap,158,soft);
         int y=B+D-25-gap;
@@ -98,7 +98,7 @@ final class BayScreen extends IndustryScreen {
         boolean live=v[TOTAL]>0;
         String desc=live?"本批锁定  "+num(v[BATCH_OUT])+(grow?" 团    "+num(v[BATCH_MB])+" mB    信号 "+v[BATCH_LEVEL]:" 件"):
             STAGE[v[BayMenu.STAGE]]+"    "+v[SECONDS]+" 秒 / 批    "+(v[BayMenu.STAGE]==3?"全额产出":"产出减半");
-        hero(state()+"     "+v[USED]+" / "+v[CAP]+" 并行",desc,live?(double)v[PROGRESS]/v[TOTAL]:0,grow?1:0,v[BayMenu.STAGE]);
+        hero(state()+"     并行 "+v[USED]+" / "+v[CAP],desc,live?(double)v[PROGRESS]/v[TOTAL]:0,grow?1:0,v[BayMenu.STAGE]);
         if(page==2)diagnostic();
         else if(page==1){
             String[] lines={"01    状态检测仓接在本模块，切换至自动模式。","02    从走道正对模块，向主机右邻外壳正面送入等强信号。",

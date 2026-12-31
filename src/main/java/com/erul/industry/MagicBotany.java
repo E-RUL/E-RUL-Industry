@@ -95,7 +95,7 @@ final class MagicBotany {
             if (brew(r, new ItemStack(ModItems.bloodPendant))) bottles++;
         }
         LogManager.getLogger(Industry.ID).info(
-            "灵枢植物魔法已接入魔力池三类共 {}、花药台 {}、符文祭坛 {}、泰拉凝聚 {}、精灵交易 {}、白雏菊 {}、酿造 {} 条",
+            "术式植物魔法已接入魔力池三类共 {}、花药台 {}、符文祭坛 {}、泰拉凝聚 {}、精灵交易 {}、白雏菊 {}、酿造 {} 条",
             new Object[]{pools, flowers, rituals, steel ? 1 : 0, trades, purified, bottles});
     }
 
@@ -130,7 +130,7 @@ final class MagicBotany {
             if (!concrete(filled)) return false; // 原容器拒绝的香、吊坠等组合
             mana = container.getManaCost(r.getBrew(), vessel.func_77946_l());
         } catch (RuntimeException | LinkageError ex) {
-            LogManager.getLogger(Industry.ID).warn("灵枢跳过无法解析的植物酿造容器", ex);
+            LogManager.getLogger(Industry.ID).warn("术式跳过无法解析的植物酿造容器", ex);
             return false;
         }
         Batch batch = new Batch(filled);

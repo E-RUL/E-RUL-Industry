@@ -85,7 +85,7 @@ final class HostConsole {
             case "nac": reply="组装矩阵 "+portion()+"%   其他模块 "+(100-portion())+"%\n纳米校准   "+calibration(); break;
             case "gregos": reply="GregOS    NAC\n主机"+(powered()?"在线":"已关闭")+"    分配"+(tile.enabled()?"已启用":"已暂停"); break;
             case "joke": reply="为什么电路不爱走直线？\n因为它喜欢回路。"; break;
-            case "contributors": reply="GT New Horizons · GregTech\n智能分配模块    厄-瑞寰宇联结重工复合体"; break;
+            case "contributors": reply="GT New Horizons  GregTech\n智能分配模块    厄-瑞寰宇联结重工复合体"; break;
             default: reply="info   nac   gregos   joke   contributors   clear";
         }
         input="";

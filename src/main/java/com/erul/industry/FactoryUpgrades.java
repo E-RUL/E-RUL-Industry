@@ -26,7 +26,7 @@ public final class FactoryUpgrades {
     enum Branch {
         ARRAY("并行", new int[]{65536, 1048576, 16777216, 268435456, Integer.MAX_VALUE},
             OrePrefixes.gearGt, Robot_Arm_UIV, Robot_Arm_UMV, Robot_Arm_UXV),
-        JOBS("跨配方并行", new int[]{8, 16, 32, 64, 128},
+        JOBS("跨并行", new int[]{8, 16, 32, 64, 128},
             OrePrefixes.ring, Sensor_UIV, Sensor_UMV, Sensor_UXV),
         SPEED("加速", new int[]{4, 6, 10, 18, 32},
             OrePrefixes.rotor, Electric_Motor_UIV, Electric_Motor_UMV, Electric_Motor_UXV),
@@ -52,7 +52,7 @@ public final class FactoryUpgrades {
             int n = values[rank - 1];
             switch (this) {
                 case ARRAY: return String.format(java.util.Locale.ROOT, "%,d", n);
-                case JOBS: return n + " 种";
+                case JOBS: return Integer.toString(n);
                 case SPEED: return n + "×";
                 default: return n + "%";
             }

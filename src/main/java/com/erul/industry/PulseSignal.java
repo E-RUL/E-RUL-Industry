@@ -21,6 +21,7 @@ public final class PulseSignal implements IMessage {
         channel.registerMessage(Receive.class,PulseSignal.class,0,Side.CLIENT);
         channel.registerMessage(Impact.Receive.class,Impact.class,1,Side.CLIENT);
         channel.registerMessage(PlantSignal.Receive.class,PlantSignal.class,2,Side.CLIENT);
+        channel.registerMessage(OutputPanel.Receive.class,OutputPanel.class,4,Side.CLIENT);
         channel.registerMessage(YaziSignal.Receive.class,YaziSignal.class,3,Side.CLIENT);
         if(cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient())PulseRenderer.register();
     }

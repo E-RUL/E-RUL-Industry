@@ -38,7 +38,7 @@ public final class SpatialPipe extends MetaPipeEntity {
     @Override public void loadNBTData(NBTTagCompound n) {}
     @Override public String[] getDescription() {
         return new String[]{"两端分别接虚能输出仓和虚能输入仓的正面，可转弯、分支。",
-            "无需染色，覆板封口。断管或区块卸载时停输。"};
+            "用覆板封口。断管或区块卸载时停输。"};
     }
     @Override public ITexture[] getTexture(IGregTechTileEntity b, ForgeDirection side, int mask,
             int color, boolean active, boolean redstone) {

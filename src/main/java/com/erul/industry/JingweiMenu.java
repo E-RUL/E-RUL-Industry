@@ -20,7 +20,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** Per-player selection, clipboard and search. Only player inventory slots participate in vanilla transfer. */
 final class JingweiMenu extends Container {
-    static final int PAGE = 40;
+    static final int PAGE = 40, BOARD = 5;
     final ArrayBlockingQueue<NBTTagCompound> edits = new ArrayBlockingQueue<>(32);
     private final EntityPlayer player;
     private final JingweiHatch hatch;
@@ -102,6 +102,7 @@ final class JingweiMenu extends Container {
         layout++;
     }
     private JingweiPattern transfer(int index) {
+        if (tab == BOARD) return null;
         Slot source = func_75139_a(index);
         ItemStack stack = source.func_75211_c();
         if (stack == null || !source.func_82869_a(player)) return null;
@@ -136,6 +137,7 @@ final class JingweiMenu extends Container {
     @Override public void func_75142_b() {
         if (ledger != null && !closed && player.field_71070_bA == this && !ledger.locked
                 && !((EntityPlayerMP) player).field_71137_h && func_75145_c(player)) {
+            ledger.network.validate();
             process((EntityPlayerMP) player);
         }
         // Includes all physical edits made by the menu in this tick.
@@ -171,6 +173,24 @@ final class JingweiMenu extends Container {
         int value = message.func_74762_e("Value");
         boolean sameSelection = selection == message.func_74763_f("Selection")
             && (focus == null || ledger.slots.get(focus.slot) == focus && focus.slot == message.func_74762_e("Focus"));
+        if (tab == BOARD) {
+            if (!current(message) || !sameSelection || focus == null) return;
+            if ("closeBoard".equals(action)) {
+                tab = 0;
+                page = patternPage;
+                layout++;
+            } else if ("page".equals(action)) {
+                page = Math.max(0, Math.min((focus.tools.capacity - 1) / 10, value));
+                layout++;
+            } else if ("marker".equals(action) && value >= 0 && value < 20
+                    && value % 10 + page * 10 < focus.tools.capacity && tokens[value] != 0
+                    && tokens[value] == message.func_74763_f("Token")
+                    && positions[value] == message.func_74762_e("Slot")
+                    && focus.revision == message.func_74763_f("Revision")) {
+                editMarker(value, message);
+            }
+            return;
+        }
         switch (action) {
             case "search":
                 String text = message.func_74779_i("Text");
@@ -231,7 +251,7 @@ final class JingweiMenu extends Container {
         }
         if (!current(message)) return;
         switch (action) {
-            case "select": case "mark": case "quickTake": case "pickup": case "place": case "marker":
+            case "board": case "select": case "mark": case "quickTake": case "pickup": case "place": case "marker":
                 if (value < 0 || value >= PAGE || tokens[value] == 0 || tokens[value] != message.func_74763_f("Token")
                         || positions[value] != message.func_74762_e("Slot")) return;
                 if ("marker".equals(action)) {
@@ -298,10 +318,20 @@ final class JingweiMenu extends Container {
                     pattern.tools.load(clipboard);
                     pattern.configure();
                     break;
+                case "batch":
+                    if (value != 0 && value != 1) return;
+                    if (!pattern.stock.empty()) { note = "pending"; continue; }
+                    if (value == 1 && pattern.multiplier != 1 && !pattern.decode(player.field_70170_p, 1)) {
+                        note = "bad_scale"; continue;
+                    }
+                    pattern.automatic = value == 1;
+                    break;
                 case "scale":
                     int factor = value > 0 ? pattern.multiplier * 2 : Math.max(1, pattern.multiplier / 2);
                     if (!pattern.stock.empty()) { note = "pending"; continue; }
+                    if (factor > JingweiPattern.MAX_MULTIPLIER) { note = "scale_limit"; continue; }
                     if (!pattern.decode(player.field_70170_p, factor)) { note = "bad_scale"; continue; }
+                    pattern.automatic = false;
                     break;
                 case "take": take(pattern, false); continue;
                 default: return;
@@ -329,7 +359,18 @@ final class JingweiMenu extends Container {
             ((EntityPlayerMP) player).func_71113_k();
             return;
         }
-        if (target == null || held != null || !matches(target)) return;
+        if (target == null || !matches(target)) return;
+        if ("board".equals(action)) {
+            select(target);
+            follow = null;
+            browsing = true;
+            patternPage = page;
+            tab = BOARD;
+            page = 0;
+            layout++;
+            return;
+        }
+        if (held != null) return;
         if ("quickTake".equals(action) || "pickup".equals(action)) {
             if (take(target, "pickup".equals(action))) {
                 ledger.catalogue();
@@ -387,6 +428,7 @@ final class JingweiMenu extends Container {
     }
 
     private JingweiMarkers markers() {
+        if (tab == BOARD) return focus.tools;
         if (tab >= 3) return ledger.shared;
         if (scope == COMMON) return ledger.common;
         return scope == RECORDED ? focus.recorded : focus.tools;
@@ -397,8 +439,9 @@ final class JingweiMenu extends Container {
     }
     private void editMarker(int pos, NBTTagCompound command) {
         int index = positions[pos];
-        if (markerAt(index) != visible[pos]) return;
-        if (tab < 3 && scope == PRIVATE && !focus.stock.empty()) { note = "pending"; return; }
+        boolean fluid = tab == BOARD ? pos >= 10 : tab == 2 || tab == 4;
+        if ((fluid ? (Object)markers().fluids.get(index) : markers().items.get(index)) != visible[pos]) return;
+        if ((tab == BOARD || tab < 3 && scope == PRIVATE) && !focus.stock.empty()) { note = "pending"; return; }
         ItemStack sample = null;
         if (command.func_74764_b("Sample")) {
             sample = ItemStack.func_77949_a(command.func_74775_l("Sample"));
@@ -407,19 +450,20 @@ final class JingweiMenu extends Container {
             sample = player.field_71071_by.func_70445_o();
             if (sample == null) return;
         }
-        if (tab == 1 && sample != null) {
+        if ((tab == 1 || tab == BOARD && !fluid) && sample != null) {
             ItemStack tool = sample.func_77946_l();
             tool.field_77994_a = 0;
-            if (!JingweiMarkers.reusable(tool)) { note = "bad_marker"; return; }
+            if (!JingweiMarkers.reusable(tool)) { note = "bad_tool"; return; }
         }
-        if (!markers().set(index, tab == 2 || tab == 4, sample)) {
-            if (sample != null) note = "bad_marker";
+        if (!markers().set(index, fluid, sample)) {
+            if (sample != null) note = fluid && !JingweiMarkers.carrier(sample) ? "bad_fluid" : "bad_marker";
             return;
         }
-        if (tab >= 3 || scope == COMMON) ledger.commonChanged();
+        if (tab != BOARD && (tab >= 3 || scope == COMMON)) ledger.commonChanged();
         else {
             focus.configure();
             choice = -1;
+            focus.classify(ledger);
             ledger.catalogue();
             ledger.schedule();
         }
@@ -455,7 +499,8 @@ final class JingweiMenu extends Container {
         return index >= 0 && index < filtered.size() ? filtered.get(index) : null;
     }
     private String title(String category) {
-        if ("@nac".equals(category)) return "星刻旧板 · 转 NAC 智能分配";
+        if ("@offline".equals(category) && ledger.network.connected()) return "@no_pool";
+        if ("@nac".equals(category)) return "微纳旧板  转 NAC 智能分配";
         if (category.isEmpty() || category.startsWith("@")) return category;
         for (RecipeMap<?> map : ledger.known) if (category.equals(map.unlocalizedName)) return MegaStages.title(map);
         return category;
@@ -493,7 +538,12 @@ final class JingweiMenu extends Container {
             if (!focus.current(ledger)) choice = -1;
             focus.classify(ledger);
         }
-        groups();
+        if (tab == BOARD && (focus == null || ledger.slots.get(focus.slot) != focus)) {
+            tab = 0;
+            page = patternPage;
+            layout++;
+        }
+        if (tab != BOARD) groups();
         if (follow != null && ledger.slots.get(follow.slot) == follow && query.isEmpty()
                 && !follow.category(ledger).equals(group)) moveTo(follow);
         filtered.clear();
@@ -511,7 +561,7 @@ final class JingweiMenu extends Container {
             if (fallback == null) fallback = p;
             if (p == focus) onPage = true;
         }
-        if (!onPage) {
+        if (!onPage && tab != BOARD) {
             // Never silently redirect a per-pattern edit to a replacement in the same slot.
             if (tab > 0 && tab < 3 && scope != COMMON) { tab = 0; layout++; }
             select(fallback);
@@ -550,14 +600,15 @@ final class JingweiMenu extends Container {
         out.func_74757_a("Escrow", !ledger.escrow.empty());
         // Display positions are ephemeral; occupied cells continue to address the physical slots.
         int size = tab == 0 ? ((count + PAGE - 1) / PAGE) * PAGE : markers().capacity;
-        int pages = (size + PAGE - 1) / PAGE;
+        int pages = tab == BOARD ? (size + 9) / 10 : (size + PAGE - 1) / PAGE;
         page = Math.min(page, pages - 1);
         out.func_74768_a("Page", page);
         out.func_74768_a("Pages", pages);
         NBTTagList grid = new NBTTagList();
         for (int i = 0; i < PAGE; i++) {
             int pos = PAGE * page + i;
-            if (pos >= size) { tokens[i] = 0; visible[i] = null; continue; }
+            if (tab == BOARD) pos = page * 10 + i % 10;
+            if (pos >= size && tab != BOARD) { tokens[i] = 0; visible[i] = null; continue; }
             NBTTagCompound cell = new NBTTagCompound();
             Object identity;
             if (tab == 0) {
@@ -572,6 +623,11 @@ final class JingweiMenu extends Container {
                     cell.func_74757_a("Stopped", !p.active() || p.slot >= ledger.capacity);
                     cell.func_74757_a("Unresolved", !p.resolved());
                 }
+            } else if (tab == BOARD) {
+                boolean fluid = i / 10 % 2 == 1;
+                JingweiMarkers set = i < 20 ? focus.tools : focus.recorded;
+                identity = fluid ? set.fluids.get(pos) : set.items.get(pos);
+                display(cell, "Icon", set.display(pos, fluid));
             } else {
                 identity = markerAt(pos);
                 display(cell, "Icon", markers().display(pos, tab == 2 || tab == 4));
@@ -653,9 +709,15 @@ final class JingweiMenu extends Container {
             return;
         }
     }
+    private JingweiPattern diagnosed;
+    private long diagnosedRevision, diagnosedGeneration;
+    private String missingTools = "";
+
     private void describe(NBTTagCompound out) {
         display(out, "Product", icon(focus));
         out.func_74768_a("Factor", focus.multiplier);
+        out.func_74772_a("Revision", focus.revision);
+        out.func_74757_a("BatchOrder", focus.automatic);
         out.func_74768_a("Priority", focus.priority);
         out.func_74757_a("Manual", focus.manual());
         out.func_74757_a("Paused", focus.paused);
@@ -663,6 +725,15 @@ final class JingweiMenu extends Container {
         out.func_74768_a("Fluids", focus.stock.fluids.size());
         PatternRoute bound = focus.route(ledger, ledger.network.maps());
         out.func_74778_a("Stage", title(focus.category(ledger)));
+        if (focus.details != null && focus.options.isEmpty() && !ledger.known.isEmpty()) {
+            if (diagnosed != focus || diagnosedRevision != focus.revision || diagnosedGeneration != ledger.network.generation) {
+                diagnosed = focus;
+                diagnosedRevision = focus.revision;
+                diagnosedGeneration = ledger.network.generation;
+                missingTools = PatternRoute.missingTools(ledger,focus);
+            }
+            out.func_74778_a("MissingTools",missingTools);
+        }
         if (focus.details == null) { preview(out, null); out.func_74778_a("Status", "invalid"); return; }
         preview(out, bound);
         List<PatternRoute> choices = new ArrayList<>(focus.options.values());
@@ -682,13 +753,13 @@ final class JingweiMenu extends Container {
         if (focus.slot >= ledger.capacity) status = "over_capacity";
         else if (focus.refunding) status = "returning";
         else if (focus.paused) status = "paused";
-        else if (ledger.known.isEmpty()) status = "unknown";
+        else if (ledger.known.isEmpty()) status = ledger.network.connected() ? "no_pool" : "unknown";
         else if (!ledger.operational()) status = "offline";
         else if (bound == null && !focus.binding.isEmpty()) status = "expired";
-        else if (bound == null) status = choices.isEmpty() ? "missing" : "conflict";
+        else if (bound == null) status = choices.isEmpty() ? focus.issue : "conflict";
         else if (focus.stock.empty()) status = "waiting";
         else {
-            JingweiHatch source = ledger.network.endpoint(bound.map);
+            JingweiHatch source = ledger.network.endpoint(bound);
             if (source == null) { out.func_74778_a("Status", "connecting"); return; }
             int count = new JingweiOrder(source, ledger, focus, bound).available(Integer.MAX_VALUE);
             out.func_74768_a("Available", count);

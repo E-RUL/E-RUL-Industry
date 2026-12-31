@@ -12,15 +12,15 @@ $Instance = (Resolve-Path -LiteralPath $Instance).Path
 $mods = Join-Path $Instance 'mods'
 if (!(Test-Path -LiteralPath $mods -PathType Container)) { throw 'Missing mods directory' }
 $version = (Get-Content -LiteralPath (Join-Path $root 'version.txt') -Raw).Trim()
-if ($version -ne '0.24.0') { throw 'This installer is for Industry 0.24.0.' }
-$expectedBuild = 'FABDC827E9986C8A0E3467141B2E4B71C70DBDCE794D1467C36E242B4A80AA3E'
-if ($expectedBuild -cnotmatch '^[0-9A-F]{64}$') { throw 'Industry 0.24.0 is waiting for isolated validation.' }
+if ($version -ne '0.29.0') { throw 'This installer is for Industry 0.29.0.' }
+$expectedBuild = 'A8EB7FF741ED23DBB02D2E21202179F028D8E26A8E06BF0F61B45BA944837504'
+if ($expectedBuild -cnotmatch '^[0-9A-F]{64}$') { throw 'Industry 0.29.0 is waiting for isolated validation.' }
 $built = Join-Path $root "dist\E-RUL-Industry-$version.jar"
 # GT keeps existing non-English properties. Match both the key and an exact shipped value.
 function Update-IndustryTips([string]$Text, $Rules) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        $pattern = '(?m)^([ \t]*S:gt\.blockmachines\.erulindustry\.([a-z_]+\.tooltip(?:_secondary)?)=)([^\r\n]*)'
+        $pattern = '(?m)^([ \t]*S:gt\.blockmachines\.erulindustry\.([a-z_]+\.(?:tooltip(?:_secondary)?|name))=)([^\r\n]*)'
         return [regex]::Replace($Text, $pattern, [Text.RegularExpressions.MatchEvaluator]{
             param($entry)
             $key = $entry.Groups[2].Value
@@ -63,6 +63,11 @@ try {
         $sources = @()
     } elseif ($industries.Count) {
         $previous = @{
+            'E-RUL-Industry-0.28.0.jar' = '9916BED68E6FED0979076316730D0E274EF95C1AC429404653AFC019BE204E10'
+            'E-RUL-Industry-0.27.0.jar' = '2024025042173F523049E5A6446F14AE230B2FB8B13479DEA04650F51A121930'
+            'E-RUL-Industry-0.26.0.jar' = '7629300AC51A01BAE3C8A814B762FAB3FA7D7E0696038B8A0BB474D5F0205209'
+            'E-RUL-Industry-0.25.0.jar' = 'FBAC2F828F7A978BDD2746C9F565CEECF936053191BA3F7327A8C39EC85A1DBA'
+            'E-RUL-Industry-0.24.0.jar' = 'FABDC827E9986C8A0E3467141B2E4B71C70DBDCE794D1467C36E242B4A80AA3E'
             'E-RUL-Industry-0.23.0.jar' = 'AE090C49F03B7AFC5CB2AF1DC57F37A3002F17C8ED45A6311AA80A37A1493FE6'
             'E-RUL-Industry-0.22.0.jar' = '1310135EA600FD3141CF6830D2C32344C81A31542C52E1E5CE7B06262CBA2568'
             'E-RUL-Industry-0.21.0.jar' = 'D58A5941B0D594D5C3678C6124A45A5FA91E654470FE6EFE8A5865C04890225F'
@@ -89,7 +94,7 @@ try {
         }
         if (!$previous.ContainsKey($industries[0].Name) -or
             (Get-FileHash -LiteralPath $industries[0].FullName).Hash -ne $previous[$industries[0].Name]) {
-            throw 'Expected an allowlisted Industry build through 0.23.0 or a clean installation.'
+            throw 'Expected an allowlisted Industry build through 0.28.0 or a clean installation.'
         }
         $old += $industries[0]
     }
@@ -132,7 +137,7 @@ try {
         $original = $utf8.GetString([IO.File]::ReadAllBytes($lang))
         $updated = Update-IndustryTips $original $rules
         if (![string]::Equals($original, $updated, [StringComparison]::Ordinal)) {
-            if (Test-Path -LiteralPath "$lang.0.23.0.disabled") { throw 'Language rollback already exists' }
+            if (Test-Path -LiteralPath "$lang.0.28.0.disabled") { throw 'Language rollback already exists' }
             $stage = "$lang.$([Guid]::NewGuid().ToString('N')).tmp"
             $entry = @{ File = $stage; Target = $lang }
             $staged += $entry
@@ -146,7 +151,7 @@ try {
         throw 'Language file changed during staging'
     }
     foreach ($jar in $old) {
-        $backup = if ($jar.FullName -eq $lang) { "$lang.0.23.0.disabled" } else { $jar.FullName + '.disabled' }
+        $backup = if ($jar.FullName -eq $lang) { "$lang.0.28.0.disabled" } else { $jar.FullName + '.disabled' }
         [IO.File]::Move($jar.FullName, $backup)
         $retired += @{ Original = $jar.FullName; Backup = $backup }
     }

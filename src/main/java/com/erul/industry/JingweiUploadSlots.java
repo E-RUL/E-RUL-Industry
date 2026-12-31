@@ -14,6 +14,38 @@ import net.minecraft.item.ItemStack;
  */
 public final class JingweiUploadSlots implements IInventory {
     final Jingwei owner;
+    private JingweiPattern preview;
+    private long checkedAt = -1, checkedVersion = -1;
+    private boolean repeated;
+
+    // Cache only this tick's last detached decode. GTNR enumerates up to 4096 vacant
+    // physical slots for a single plate. A commit always rechecks the live inventory.
+    JingweiPattern probe(ItemStack source, boolean commit) {
+        return probe(source,commit,false);
+    }
+    private JingweiPattern probe(ItemStack source, boolean commit, boolean slotScan) {
+        if (source == null || !owner.operational() || owner.locked) return null;
+        if (!slotScan) owner.network.validate();
+        if (!commit && checkedAt == owner.tick() && checkedVersion == owner.version
+                && preview != null && preview.current(owner) && ItemStack.func_77989_b(preview.encoded,source))
+            return preview;
+        if (slotScan) owner.network.validate();
+        JingweiPattern test = new JingweiPattern(0,source);
+        owner.locked = true;
+        try {
+            if (!test.decode(owner.getBaseMetaTileEntity().getWorld(),1)) return null;
+            test.resolve(owner);
+            repeated = duplicate(test.encoded);
+            checkedAt = owner.tick();
+            checkedVersion = owner.version;
+            return preview = test;
+        } finally { owner.locked = false; }
+    }
+
+    boolean accepts(ItemStack source, boolean commit) {
+        JingweiPattern test = probe(source,commit);
+        return test != null && !repeated && (owner.network.nativeOnly() || test.resolved());
+    }
     private static final ThreadLocal<ArrayDeque<Transfer>> transfers = new ThreadLocal<>();
 
     JingweiUploadSlots(Jingwei owner) { this.owner = owner; }
@@ -30,6 +62,7 @@ public final class JingweiUploadSlots implements IInventory {
         ItemStack original, remainder;
         JingweiUploadSlots pool;
         boolean committed;
+        appeng.api.networking.IGrid grid;
         Transfer(EntityPlayer player) { this.player = player; }
     }
     public static void enter(EntityPlayer player) { push(new Transfer(player)); }
@@ -55,6 +88,10 @@ public final class JingweiUploadSlots implements IInventory {
             }
         }
         push(t);
+    }
+    public static void grid(appeng.api.networking.IGrid grid) {
+        Transfer current = transfers.get().peek();
+        if (current != null) current.grid = grid;
     }
     public static void leave() {
         ArrayDeque<Transfer> list = transfers.get();
@@ -86,7 +123,8 @@ public final class JingweiUploadSlots implements IInventory {
         // A rejected plate can otherwise be decoded again at each of 4096 vacant slots.
         if (t != null && t.rejectedBy == this && ItemStack.func_77989_b(t.rejected, stack)) return false;
         if (t == null ? !owner.operational() : !func_70300_a(t.player)) return false;
-        if (!duplicate(stack) && owner.canInstall(stack.func_77946_l(), slot)) return true;
+        JingweiPattern test = probe(stack,false,true);
+        if (test != null && !repeated && (owner.network.nativeOnly() || test.resolved())) return true;
         if (t != null) {
             t.rejectedBy = this;
             t.rejected = stack.func_77946_l();
@@ -104,7 +142,8 @@ public final class JingweiUploadSlots implements IInventory {
         return false;
     }
     boolean put(int slot, ItemStack source) {
-        return vacant(slot, source) && !duplicate(source) && owner.installAt(source.func_77946_l(), slot) != null;
+        return vacant(slot, source) && accepts(source,true)
+            && owner.installAt(source.func_77946_l(), slot) != null;
     }
     @Override public void func_70299_a(int slot, ItemStack stack) {
         ArrayDeque<Transfer> list = transfers.get();
@@ -120,7 +159,8 @@ public final class JingweiUploadSlots implements IInventory {
             owner.schedule();
             return;
         }
-        if (!func_70300_a(t.player)) return;
+        if (!func_70300_a(t.player) || t.grid == null || owner.getActionableNode() == null
+                || owner.getActionableNode().getGrid() != t.grid) return;
         t.rejectedBy = null;
         if (stack != null) {
             if (t.pool == this) {

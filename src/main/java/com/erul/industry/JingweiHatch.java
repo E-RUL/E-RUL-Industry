@@ -59,8 +59,7 @@ public abstract class JingweiHatch extends MTEHatchInputBus implements IDualInpu
             if (!(watcher instanceof MTEMultiBlockBase) || watcher instanceof MegaIndustry) continue;
             MTEMultiBlockBase machine = (MTEMultiBlockBase) watcher;
             if (!machine.mMachine || !machine.isValid() || !machine.mDualInputHatches.contains(this)) continue;
-            RecipeMap<?> map = machine.getRecipeMap();
-            network.heartbeat(this, machine, map == null ? null : new RecipeMap<?>[]{map});
+            network.nativeLink(this, machine);
         }
     }
 
@@ -72,7 +71,8 @@ public abstract class JingweiHatch extends MTEHatchInputBus implements IDualInpu
         for (JingweiPattern slot : ledger.pending) {
             if (!slot.active() || !ledger.network.prepared(slot)) continue;
             PatternRoute route = slot.route(ledger, supported);
-            if (route != null && ledger.network.serves(this, route.map)) result.add(new JingweiOrder(this, ledger, slot, route));
+            if (route != null && route.selector < 0 && ledger.network.serves(this, route.map))
+                result.add(new JingweiOrder(this, ledger, slot, route));
         }
         return result;
     }

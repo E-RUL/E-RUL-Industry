@@ -128,7 +128,7 @@ final class MagicThaumBatch {
         else builder.itemInputsUnified(args.toArray(new ItemStack[0]));
         builder.itemOutputs(outputs.toArray(new ItemStack[0])).duration(ticks).eut(TierEU.RECIPE_UHV).nbtSensitive();
         if (water != 0) builder.fluidInputs(new FluidStack(FluidRegistry.WATER, water));
-        return MagicWorks.add(map, builder, cost);
+        return MagicWorks.add(map, builder, cost, true);
     }
 
     /** 奥术形状、坩埚源质等都不参与 GT 的输入查找。重复输入的每一行都加选择电路。 */
@@ -162,7 +162,7 @@ final class MagicThaumBatch {
                 for (int i = 0; i < group.size(); i++) emit(group.get(i), group.size() == 1 ? 0 : i + 1);
             }
             groups.clear();
-            LogManager.getLogger("ERUL-Industry").info("灵枢 " + map.unlocalizedName + " 实装 " + added + "，跳过 " + skipped);
+            LogManager.getLogger("ERUL-Industry").info("术式 " + map.unlocalizedName + " 实装 " + added + "，跳过 " + skipped);
         }
     }
 }

@@ -205,7 +205,7 @@ public final class Industry {
         com.erul.industry.nac.DispatchTile.loadPlans();
         if (event.getSide().isClient()) {
             com.erul.industry.nac.DispatchNei.publish();
-            if (MagicWorks.loaded(0)) EssentiaNEI.register();
+            if (MagicWorks.loaded(0)) { EssentiaNEI.register(); MagicFrontend.registerTooltips(); }
         }
         MatrixBlocks.registerTexture();
         PulseTile.texture();
@@ -263,6 +263,7 @@ public final class Industry {
     private int serverTicks, clientTicks;
     @cpw.mods.fml.common.eventhandler.SubscribeEvent
     public void clientTick(cpw.mods.fml.common.gameevent.TickEvent.ClientTickEvent event) {
+        if (event.phase==cpw.mods.fml.common.gameevent.TickEvent.Phase.END) OutputSkin.tick();
         if (event.phase==cpw.mods.fml.common.gameevent.TickEvent.Phase.END && ++clientTicks%40==0
             && cpw.mods.fml.common.FMLCommonHandler.instance().getMinecraftServerInstance()==null)
             BloodsteelRecipes.restoreDiscovery();

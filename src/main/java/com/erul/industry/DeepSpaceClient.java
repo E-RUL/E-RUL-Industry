@@ -36,7 +36,8 @@ public final class DeepSpaceClient {
         GeneratedMaterialRenderer renderer = new CastingRenderer();
         for (DeepSpace metal : DeepSpace.COUPLED) {
             index(metal);
-            for (OrePrefixes form : new OrePrefixes[]{OrePrefixes.ingot, OrePrefixes.plate}) {
+            for (OrePrefixes form : DeepSpace.MOLDS.keySet()) {
+                if (form == OrePrefixes.block) continue; // Storage uses the block atlas.
                 metal.material.mIconSet.mTextures[form.getTextureIndex()] =
                     Textures.ItemIcons.custom(Industry.ID, "metals/" + metal.key + "_" + form.name());
             }
@@ -52,7 +53,7 @@ public final class DeepSpaceClient {
     private static final class CastingRenderer extends GeneratedMaterialRenderer {
         @Override
         protected void renderRegularItem(ItemRenderType type, ItemStack stack, IIcon icon, boolean modulate) {
-            // Only the approved ingot and plate sprites already contain the final colours.
+            // The coupled castings already contain the final colours.
             if (icon.func_94215_i().startsWith(Industry.ID + ":metals/")) {
                 GL11.glColor3f(1, 1, 1);
                 modulate = false;
@@ -74,7 +75,7 @@ public final class DeepSpaceClient {
         if (material != null && material == IndustryMetals.starTungsten) {
             IndustryInk.STELLAR.title(event);
             String key = data.mPrefix == OrePrefixes.ring ? "star_tungsten_ring" : "star_tungsten";
-            event.toolTip.add("§7" + StatCollector.func_74838_a("erulindustry.material." + key));
+            describe(event, key);
             return;
         }
         DeepSpace metal = solids.get(material);
@@ -90,9 +91,12 @@ public final class DeepSpaceClient {
             break;
         }
         theme.title(event);
-        event.toolTip.add("§7" + StatCollector.func_74838_a("erulindustry.material." + metal.key));
-        if (metal.coolant > 0) {
-            event.toolTip.add("§b" + StatCollector.func_74837_a("erulindustry.material.cooling", metal.coolant));
-        }
+        describe(event, metal.key);
+    }
+
+    private static void describe(ItemTooltipEvent event, String material) {
+        String key = "erulindustry.material." + material;
+        String text = StatCollector.func_74838_a(key);
+        if (text != null && !text.trim().isEmpty() && !key.equals(text)) event.toolTip.add("§7" + text);
     }
 }

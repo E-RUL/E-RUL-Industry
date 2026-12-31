@@ -1,6 +1,11 @@
 package com.erul.industry;
 
 import appeng.api.networking.crafting.ICraftingPatternDetails;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import gregtech.api.logic.ProcessingLogic;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
+import gregtech.api.recipe.check.CheckRecipeResult;
+import gregtech.api.util.GTUtility;
 import gregtech.api.objects.GTDualInputPattern;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.util.GTRecipe;
@@ -11,6 +16,15 @@ import net.minecraftforge.fluids.FluidStack;
 
 /** Private, short-lived view for GT's dual-input processing loop and the NAC dispatcher. */
 public final class JingweiNative implements IDualInputInventoryWithPattern {
+    public interface Host { ProcessingLogic erul$logic(); }
+    public interface Cross { void erul$processingMap(RecipeMap<?> map); }
+    public interface CrossProcessor {}
+    public interface Independent {}
+    public interface Processor {
+        CheckRecipeResult erul$processBound(Operation<CheckRecipeResult> original);
+        boolean erul$bound();
+        GTDualInputPattern erul$inputs(GTRecipe recipe);
+    }
     /** GTNR prepares several candidates before committing a single one. */
     public interface Deferred {
         boolean erul$stageJingwei(FactoryPort.Order order, int count);
@@ -37,17 +51,24 @@ public final class JingweiNative implements IDualInputInventoryWithPattern {
     @Override public FluidStack[] getFluidInputs() { return new FluidStack[0]; }
     @Override public GTDualInputPattern getPatternInputs() { return new GTDualInputPattern(getItemInputs(), getFluidInputs()); }
 
-    public boolean prepare(RecipeMap<?> map) {
+    public boolean prepare(Object source, RecipeMap<?> current) {
         ticket = null;
-        if (map == null || isEmpty()) return false;
-        RecipeMap<?>[] maps = {map};
-        ledger.network.observe(port, map);
-        if (!ledger.network.prepared(pattern) || !ledger.network.serves(port, map)) return false;
-        PatternRoute route = pattern.route(ledger, maps);
+        if (!(source instanceof MTEMultiBlockBase) || isEmpty()) return false;
+        MTEMultiBlockBase machine = (MTEMultiBlockBase)source;
+        if (!machine.mMachine || !machine.isValid() || !machine.mDualInputHatches.contains(port)
+                || machine instanceof MegaIndustry) return false;
+        ledger.network.nativeLink(port, machine);
+        if (!ledger.network.prepared(pattern)) return false;
+        PatternRoute route = pattern.route(ledger, ledger.network.maps());
         if (route == null) return false;
-        ticket = new JingweiOrder(port, ledger, pattern, route);
+        int circuit = ledger.network.permit(port, machine, route);
+        if (circuit == JingweiPools.DENIED || circuit < 0 && !(machine instanceof Cross) && route.map != current)
+            return false;
+        ticket = new JingweiOrder(port, ledger, pattern, route, machine, circuit);
         return true;
     }
+    public RecipeMap<?> map() { return ticket.map(); }
+    public boolean selected() { return ticket.circuit >= 0; }
     public GTRecipe recipe() { return ticket.recipe(); }
     public boolean claim(int amount) { return ticket != null && ticket.claim(amount); }
     public boolean submit(Object processor, int count) {
@@ -55,14 +76,20 @@ public final class JingweiNative implements IDualInputInventoryWithPattern {
         return processor instanceof Deferred ? ((Deferred) processor).erul$stageJingwei(ticket, count) : claim(count);
     }
     public GTDualInputPattern workingSet(RecipeMap<?> map) {
-        if (ticket == null || ticket.map() != map) return null;
+        if (ticket == null || (selected() ? map != null : ticket.map() != map)) return null;
         int count = ticket.available(Integer.MAX_VALUE);
         if (count <= 0) return null;
         PatternRoute route = ticket.route;
-        ItemStack[] items = new ItemStack[route.items.length + route.supplyItems.length + route.tools.length];
+        ItemStack[] items = new ItemStack[route.nativeItems.length + route.tools.length
+            + (selected() ? 1 : 0)];
         FluidStack[] fluids = new FluidStack[route.fluids.length + route.supplyFluids.length + route.fluidTools.length];
         int i = 0;
-        for (ItemStack[] part : new ItemStack[][]{route.items, route.supplyItems, route.tools}) {
+        if (selected()) {
+            ItemStack selector = GTUtility.getIntegratedCircuit(ticket.circuit).func_77946_l();
+            selector.field_77994_a = 0;
+            items[i++] = selector;
+        }
+        for (ItemStack[] part : new ItemStack[][]{route.nativeItems, route.tools}) {
             for (ItemStack sample : part) {
                 ItemStack stack = sample.func_77946_l();
                 stack.field_77994_a = part == route.tools ? 0 : (int) Math.min(Integer.MAX_VALUE, (long) count * sample.field_77994_a);

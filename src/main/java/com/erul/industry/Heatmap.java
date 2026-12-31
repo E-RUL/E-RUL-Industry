@@ -12,7 +12,7 @@ final class Heatmap extends GuiScreen {
         int size=Math.min(22,Math.max(8,Math.min((field_146294_l-134)/9,(field_146295_m-56)/9)));
         int x=(field_146294_l-9*size-96)/2, y=(field_146295_m-9*size)/2;
         func_73734_a(x-11,y-24,x+9*size+113,y+9*size+25,0xee0c0c15);
-        func_73731_b(field_146289_q,"自由亚子 · 区块浓度      + 所在区块   ↑ 北",x,y-16,0xffe7d7ff);
+        func_73731_b(field_146289_q,"自由亚子  区块浓度      + 所在区块   ↑ 北",x,y-16,0xffe7d7ff);
         int hover=40;
         for (int i=0;i<81;i++) {
             int u=x+(i%9)*size,v=y+(i/9)*size;
@@ -28,6 +28,6 @@ final class Heatmap extends GuiScreen {
             func_73731_b(field_146289_q,Dosimeter.LEVEL[i]+" ≥ "+Dosimeter.THRESHOLD[i],u+13,v,0xffede9fe);
         }
         long amount=data.values[hover];
-        func_73731_b(field_146289_q,"["+(data.x+hover%9-4)+", "+(data.z+hover/9-4)+"]  "+amount+" 点 · "+Dosimeter.LEVEL[Dosimeter.level(amount)],x,y+9*size+7,0xffffddad);
+        func_73731_b(field_146289_q,"["+(data.x+hover%9-4)+", "+(data.z+hover/9-4)+"]  "+amount+" 点  "+Dosimeter.LEVEL[Dosimeter.level(amount)],x,y+9*size+7,0xffffddad);
     }
 }

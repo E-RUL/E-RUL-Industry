@@ -25,7 +25,7 @@ import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import org.apache.logging.log4j.LogManager;
 
-/** 星刻与天穹。注册时固定表的身份，待 GT 靶室、材料和燃料表齐全后再填表。 */
+/** 微纳与聚变。注册时固定表的身份，待 GT 靶室、材料和燃料表齐全后再填表。 */
 final class StellarProcesses {
     private static final RecipeMap<?> EXPOSURE = RecipeMapBuilder.of("erulindustry.recipe.exposure")
         .maxIO(2, 1, 0, 0).minInputs(1, 0).useSpecialSlot().frontend(StellarProcessesFrontend::new).build();
@@ -80,7 +80,7 @@ final class StellarProcesses {
             liquid(fluids, material, material.getFluid(1000), heat);
         }
         published = true;
-        LogManager.getLogger("erulindustry").info("星刻束流曝光 {} 张，跳过 {} 张，天穹物质等离子化 {} 张",
+        LogManager.getLogger("erulindustry").info("微纳束流曝光 {} 张，跳过 {} 张，聚变物质等离子化 {} 张",
             EXPOSURE.getAllRecipes().size(), skipped, PLASMA.getAllRecipes().size());
     }
 

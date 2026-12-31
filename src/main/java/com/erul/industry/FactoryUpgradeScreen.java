@@ -41,8 +41,8 @@ final class FactoryUpgradeScreen extends IndustryScreen {
     @Override void content() {
         fill(paper, 5, 5, W - 10, I - 12);
         Sigil.brand(g, 20, 15, mode, ink, gold);
-        label("亚空间工业   ·   升级树", 36, 15, 119, 11, ink, 0);
-        label("并行 " + num(tree.parallel()) + "  ×  " + tree.lanes() + " 种配方", 156, 15, 147, 9, tint, 2);
+        label("亚空间工业升级树", 36, 15, 92, 11, ink, 0);
+        label("并行上限 " + num(tree.parallel()) + "    跨并行上限 " + tree.lanes(), 130, 15, 173, 8.5, tint, 2);
         int step = (I - 42) / 4;
         for (int column = 0; column < 4; column++) {
             int x = 80 + column * 57;
@@ -76,7 +76,7 @@ final class FactoryUpgradeScreen extends IndustryScreen {
                 label(branch.effect(node.rank), x + 3, center, 46, 8, color, 1);
                 action(x, y, 52, step, () -> send(node.id));
                 String hint = done ? "已完成" : needed == null ? "可研究" : "先完成 " + needed;
-                tooltip(node.name() + " · " + node.materialName(menu.kind) + " · " + hint, x, y, 52, step);
+                tooltip(node.name() + "  " + node.materialName(menu.kind) + "  " + hint, x, y, 52, step);
             }
         }
         drawMaterials();
@@ -97,8 +97,8 @@ final class FactoryUpgradeScreen extends IndustryScreen {
         }
         btn(11, H - 22, 56, 16, "返回主控", () -> send(FactoryUpgradeMenu.BACK));
         String caption = selected.name();
-        if (!paid) caption += needed == null ? "  ·  背包散料及 AE 盘" : "  ·  先完成 " + needed;
+        if (!paid) caption += needed == null ? "  背包散料及 AE 盘" : "  先完成 " + needed;
         label(caption, 71, H - 14, 156, 8.4, ink, 1);
-        label(paid ? "已完成" : "到天枢研发", 231, H - 14, 73, 9, paid ? tint : gold, 1);
+        label(paid ? "已完成" : "前往研发中心", 231, H - 14, 73, 9, paid ? tint : gold, 1);
     }
 }

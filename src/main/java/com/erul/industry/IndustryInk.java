@@ -34,6 +34,18 @@ public enum IndustryInk {
         this.shine = shine;
         this.color = color;
     }
+    static boolean panelEffects() {
+        if (broken || !Loader.isModLoaded("gtnllib")) return false;
+        try { return Lib.enabled(); }
+        catch (LinkageError | RuntimeException unavailable) { return false; }
+    }
+
+    java.awt.Paint panelPaint(int x, int y, int w) {
+        java.awt.Color start = new java.awt.Color(base);
+        if (!panelEffects()) return start;
+        return new java.awt.GradientPaint(x, y, start, x + Math.max(1, w * .58f), y, new java.awt.Color(shine), true);
+    }
+
     private String id() { return Industry.ID + ":" + name().toLowerCase(java.util.Locale.ROOT); }
 
     void title(net.minecraftforge.event.entity.player.ItemTooltipEvent event) {

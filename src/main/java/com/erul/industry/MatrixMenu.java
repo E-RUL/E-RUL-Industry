@@ -27,12 +27,18 @@ public final class MatrixMenu extends Container {
             TileEntity t=w.func_147438_o(x,y,z);
             if(!(t instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity))return null;
             Object m=((gregtech.api.interfaces.tileentity.IGregTechTileEntity)t).getMetaTileEntity();
+            if(id==MagicMenu.GUI && m instanceof MagicHatch && ((MagicHatch)m).canUse(p))
+                return new MagicMenu(p,(MagicHatch)m);
             if(id==ResearchHub.GUI && m instanceof ResearchHub) {
                 ResearchMenu menu=new ResearchMenu(p,(ResearchHub)m);
                 return menu.func_75145_c(p)?menu:null;
             }
             if(id==5)return IndustryConsole.server(p,m);
             if(id==6)return MegaIndustry.server(p,m);
+            if(id==JingweiName.GUI && m instanceof Jingwei) {
+                JingweiName name=new JingweiName(p,(Jingwei)m);
+                return w.field_72995_K ? name : name.container();
+            }
             if(id==7)return Jingwei.server(p,m);
             if(id==FactoryUpgrades.GUI && m instanceof FactoryUpgrades.Host)
                 return new FactoryUpgradeMenu(p,(gregtech.api.interfaces.tileentity.IGregTechTileEntity)t);
@@ -45,9 +51,11 @@ public final class MatrixMenu extends Container {
         @Override @SideOnly(Side.CLIENT) public Object getClientGuiElement(int id,EntityPlayer p,World w,int x,int y,int z){
             Object result=getServerGuiElement(id,p,w,x,y,z);
             if(result==null)return null;
+            if(result instanceof MagicMenu)return new MagicScreen((MagicMenu)result);
             if(result instanceof ResearchMenu)return new ResearchScreen((ResearchMenu)result);
             if(id==5)return IndustryConsole.client(result);
             if(id==6)return MegaIndustry.client(result);
+            if(result instanceof JingweiName)return ((JingweiName)result).screen();
             if(id==7)return Jingwei.client(result);
             if(result instanceof FactoryUpgradeMenu)return new FactoryUpgradeScreen((FactoryUpgradeMenu)result);
             if(result instanceof PulseMenu)return new PulseScreen((PulseMenu)result);

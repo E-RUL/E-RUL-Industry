@@ -34,7 +34,7 @@ public class VoidHatch extends MTEHatch {
     }
     private VoidHatch(int id,boolean output) {
         this(id,output,11,output?"erulindustry.void_output":"erulindustry.void_input",output?"虚能输出仓":"虚能输入仓",
-            new String[]{output?"可换捕捉器提示点 1 的任意亚空间机械外壳":"可换反应堆提示点 1 的任意亚空间机械外壳", "正面接空间管道 · 缓存 2,400 虚能"});
+            new String[]{output?"可换捕捉器提示点 1 的任意亚空间机械外壳":"可换反应堆提示点 1 的任意亚空间机械外壳", "正面接空间管道  缓存 2,400 虚能"});
     }
     VoidHatch(int id, boolean output, int tier, String name, String title, String[] desc) {
         super(id, name, title, tier, 0, desc);
@@ -86,7 +86,7 @@ public class VoidHatch extends MTEHatch {
         stored=Math.max(0,Math.min(capacity(),n.func_74762_e("voidStock")));
     }
     @Override public boolean onRightclick(IGregTechTileEntity b,EntityPlayer player) {
-        if (b.isServerSide()) player.func_145747_a(new ChatComponentText("虚能 · "+stored+" / "+CAPACITY));
+        if (b.isServerSide()) player.func_145747_a(new ChatComponentText("虚能  "+stored+" / "+CAPACITY));
         return true;
     }
     @Override public boolean isFacingValid(ForgeDirection d){return d!=ForgeDirection.UNKNOWN;}

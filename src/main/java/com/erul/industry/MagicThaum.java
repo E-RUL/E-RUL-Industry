@@ -15,7 +15,7 @@ import thaumcraft.api.crafting.InfusionRecipe;
 import thaumcraft.api.crafting.ShapedArcaneRecipe;
 import thaumcraft.api.crafting.ShapelessArcaneRecipe;
 
-/** 许可由天枢负责。只把服务端可复现、无玩家上下文的具体行交给 GT。 */
+/** 许可由研发中心负责。只把服务端可复现、无玩家上下文的具体行交给 GT。 */
 final class MagicThaum {
     private static RecipeMap<?> arcane, crucible, infusion;
 

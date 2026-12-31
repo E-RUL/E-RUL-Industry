@@ -1,6 +1,7 @@
 package com.erul.industry;
 
 import appeng.api.config.Actionable;
+import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.util.GTRecipe;
 import net.minecraft.item.ItemStack;
@@ -14,8 +15,16 @@ final class JingweiOrder implements FactoryPort.Order {
     private final JingweiPattern pattern;
     private final long tick, revision, epoch, network;
     private boolean used;
+    private final MTEMultiBlockBase machine;
+    final int circuit;
 
     JingweiOrder(JingweiHatch port, Jingwei ledger, JingweiPattern pattern, PatternRoute route) {
+        this(port, ledger, pattern, route, null, JingweiPools.DIRECT);
+    }
+    JingweiOrder(JingweiHatch port, Jingwei ledger, JingweiPattern pattern, PatternRoute route,
+                 MTEMultiBlockBase machine, int circuit) {
+        this.machine = machine;
+        this.circuit = circuit;
         this.port = port;
         this.ledger = ledger;
         this.pattern = pattern;
@@ -32,6 +41,8 @@ final class JingweiOrder implements FactoryPort.Order {
         return port.master() == ledger && ledger.operational() && tick == ledger.tick()
             && epoch == Jingwei.recipeEpoch && pattern.revision == revision && ledger.slots.get(pattern.slot) == pattern
             && pattern.slot < ledger.capacity && network == ledger.network.generation && ledger.network.serves(port, route.map)
+            && (machine == null || ledger.network.permit(port, machine, route) == circuit
+                && JingweiPools.read(machine).permit(route) == circuit)
             && pattern.active() && pattern.binding.equals(route.key) && route.recipe.mEnabled && !route.recipe.mFakeRecipe;
     }
     @Override public int available(int limit) {

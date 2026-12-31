@@ -4,6 +4,7 @@ import com.erul.industry.JingweiNative;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import gregtech.api.interfaces.tileentity.IRecipeLockable;
+import gregtech.api.interfaces.tileentity.IVoidable;
 import gregtech.api.logic.ProcessingLogic;
 import gregtech.api.objects.GTDualInputPattern;
 import gregtech.api.recipe.RecipeMap;
@@ -25,7 +26,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Limit GT's native processing logic to one checked recipe. The actual hatch arrays stay empty. */
 @Mixin(value = ProcessingLogic.class, remap = false)
-public abstract class JingweiProcessing {
+public abstract class JingweiProcessing implements JingweiNative.Processor {
+    @Shadow protected IVoidable machine;
+    @Shadow protected abstract java.util.stream.Stream<GTRecipe> findRecipeMatches(RecipeMap<?> map);
     @Shadow protected IDualInputInventoryWithPattern activeDualInv;
     @Shadow protected WeakHashMap<IDualInputInventoryWithPattern, Set<GTRecipe>> dualInvWithPatternToRecipeCache;
     @Shadow protected abstract RecipeMap<?> getCurrentRecipeMap();
@@ -41,7 +44,7 @@ public abstract class JingweiProcessing {
     private void erul$selectOrder(IDualInputInventoryWithPattern inventory, CallbackInfoReturnable<Boolean> cir) {
         if (!(inventory instanceof JingweiNative)) return;
         activeDualInv = null;
-        if (!((JingweiNative) inventory).prepare(getCurrentRecipeMap())) {
+        if (!((JingweiNative) inventory).prepare(machine, getCurrentRecipeMap())) {
             cir.setReturnValue(false);
             return;
         }
@@ -59,6 +62,18 @@ public abstract class JingweiProcessing {
 
     @WrapMethod(method = "process")
     private CheckRecipeResult erul$processOrder(Operation<CheckRecipeResult> original) {
+        return erul$processBound(original);
+    }
+
+    @Override public boolean erul$bound() { return erul$jingweiBound; }
+
+    @Override public GTDualInputPattern erul$inputs(GTRecipe recipe) {
+        if (!erul$jingweiBound || !(activeDualInv instanceof JingweiNative)) return null;
+        JingweiNative order = (JingweiNative)activeDualInv;
+        return order.selected() && order.recipe() == recipe ? new GTDualInputPattern(inputItems, inputFluids) : null;
+    }
+
+    @Override public CheckRecipeResult erul$processBound(Operation<CheckRecipeResult> original) {
         if (!(activeDualInv instanceof JingweiNative)) return original.call();
         if (erul$jingweiBound) return CheckRecipeResultRegistry.NO_RECIPE;
         JingweiNative order = (JingweiNative) activeDualInv;
@@ -67,13 +82,24 @@ public abstract class JingweiProcessing {
         erul$jingweiBound = true;
         try {
             if (isRecipeLocked && recipeLockableMachine != null && recipeLockableMachine.getSingleRecipeCheck() != null
-                    && recipeLockableMachine.getSingleRecipeCheck().getRecipe() != order.recipe()) {
+                    && (recipeLockableMachine.getSingleRecipeCheck().getRecipe() != order.recipe()
+                        || recipeLockableMachine.getSingleRecipeCheck().getRecipeMap() != order.map())) {
                 return CheckRecipeResultRegistry.NO_RECIPE;
             }
-            GTDualInputPattern view = order.workingSet(getCurrentRecipeMap());
+            RecipeMap<?> current = getCurrentRecipeMap();
+            activeDualInv = order; // a map transition may have evicted the previous cache
+            GTDualInputPattern view = order.workingSet(current);
             if (view == null) return CheckRecipeResultRegistry.NO_RECIPE;
             inputItems = view.inputItems;
             inputFluids = view.inputFluid;
+            if (order.selected() || this instanceof JingweiNative.Independent || this instanceof JingweiNative.CrossProcessor) {
+                lastRecipe = null;
+                // Run the controller's own lookup (including circuit, mode and special slot)
+                // before constraining the cache. A copied or substituted recipe is not our bill.
+                try (java.util.stream.Stream<GTRecipe> matches = findRecipeMatches(current)) {
+                    if (matches.noneMatch(recipe -> recipe == order.recipe())) return CheckRecipeResultRegistry.NO_RECIPE;
+                }
+            }
             dualInvWithPatternToRecipeCache.put(order, Collections.singleton(order.recipe()));
             CheckRecipeResult result = original.call();
             if (!result.wasSuccessful()) return result;

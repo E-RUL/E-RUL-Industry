@@ -27,7 +27,11 @@ final class RecipeIdentity {
     static String key(RecipeMap<?> map, GTRecipe recipe) {
         RecipeIdentity id = new RecipeIdentity();
         id.text(map.unlocalizedName);
-        id.hash.putInt(recipe.mEUt).putInt(recipe.mDuration).putInt(recipe.mSpecialValue)
+        // The pack rescales live durations on server start. Keep the original
+        // ticks for identity only. Production still uses the current duration.
+        MagicCost.Price price = MagicWorks.school(map) < 0 ? null : recipe.getMetadata(MagicWorks.PRICE);
+        int ticks = price != null && price.registeredTicks > 0 ? price.registeredTicks : recipe.mDuration;
+        id.hash.putInt(recipe.mEUt).putInt(ticks).putInt(recipe.mSpecialValue)
             .putBoolean(recipe.isNBTSensitive).putBoolean(recipe.mNeedsEmptyOutput);
         id.value(recipe.mInputs);
         id.value(recipe.mFluidInputs);
@@ -110,6 +114,12 @@ final class RecipeIdentity {
             Object[] entries = (Object[]) value;
             hash.putInt(entries.length);
             for (Object entry : entries) value(entry);
+        } else if (value instanceof MagicCost.Price) {
+            // Object.toString() embeds a per-load identity. A saved order must instead
+            // bind the actual fee schedule, independently of hash-map iteration order.
+            MagicCost.Price price = (MagicCost.Price)value;
+            hash.putInt(price.tier).putInt(price.normal.size());
+            new TreeMap<>(price.normal).forEach((k,v) -> { text(k); hash.putInt(v); });
         } else if (value instanceof TargetChamberMetadata) {
             TargetChamberMetadata target = (TargetChamberMetadata) value;
             hash.putInt(target.particleID).putInt(target.amount).putFloat(target.minEnergy)

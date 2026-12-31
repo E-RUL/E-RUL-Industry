@@ -1,0 +1,159 @@
+﻿符号,名称,六机总格数,材料,各厂单独备料后合计
+H,无尽线圈方块 / 1xgt.blockcasings5@11,8,GTX690战术核显卡/任意UHV电路板/湿件主机/生物超级计算机/光学集群/异星处理器/终极磁共振电路,8
+H,无尽线圈方块 / 1xgt.blockcasings5@11,8,2xInfinity导线,64
+H,无尽线圈方块 / 1xgt.blockcasings5@11,8,Infinity螺丝,64
+H,无尽线圈方块 / 1xgt.blockcasings5@11,8,硅岩通用绝缘箔,192
+H,无尽线圈方块 / 1xgt.blockcasings5@11,8,molten.draconiumawakened (L),4608
+a,化学惰性机械方块 / 1xgt.blockcasings8@0,29068,脱氧钢机械方块,29068
+a,化学惰性机械方块 / 1xgt.blockcasings8@0,29068,编程电路6,0
+a,化学惰性机械方块 / 1xgt.blockcasings8@0,29068,molten.polytetrafluoroethylene (L),6278688
+c,铱锇合金采矿机械方块 / 1xgt.blockcasings4@14,10758,Osmiridium板,64548
+c,铱锇合金采矿机械方块 / 1xgt.blockcasings4@14,10758,Osmiridium框架,10758
+f,强化镀铱机械方块 / 1xgt.blockcasings8@7,12820,Iridium板,76920
+f,强化镀铱机械方块 / 1xgt.blockcasings8@7,12820,Iridium框架,12820
+s,冷却管道 / 1xgt.blockcasings10@9,52,钨钢管道方块,52
+s,冷却管道 / 1xgt.blockcasings10@9,52,电动泵（LuV）,104
+s,冷却管道 / 1xgt.blockcasings10@9,52,致密Aluminium板,416
+s,冷却管道 / 1xgt.blockcasings10@9,52,540k空间冷却单元,156
+s,冷却管道 / 1xgt.blockcasings10@9,52,Trinium Naquadah Carbonite流体管道,104
+s,冷却管道 / 1xgt.blockcasings10@9,52,Hastelloy-X流体管道,104
+s,冷却管道 / 1xgt.blockcasings10@9,52,高压流体管道,104
+s,冷却管道 / 1xgt.blockcasings10@9,52,cryotheum (L),832000
+v,放射硅岩合金机械方块 / 1xgt.blockcasings8@10,10057,Prismatic Naquadah框架,2515
+v,放射硅岩合金机械方块 / 1xgt.blockcasings8@10,10057,Naquadah Alloy板,30180
+v,放射硅岩合金机械方块 / 1xgt.blockcasings8@10,10057,Prismatic Naquadah螺丝,10060
+v,放射硅岩合金机械方块 / 1xgt.blockcasings8@10,10057,molten.indalloy140 (L),3259440
+F,进阶过滤器机械方块 / 1xgt.blockcasings9@1,94,Iridium框架,94
+F,进阶过滤器机械方块 / 1xgt.blockcasings9@1,94,电动马达（UV）,94
+F,进阶过滤器机械方块 / 1xgt.blockcasings9@1,94,Iridium转子,94
+F,进阶过滤器机械方块 / 1xgt.blockcasings9@1,94,物品过滤器,752
+F,进阶过滤器机械方块 / 1xgt.blockcasings9@1,94,长Iridium杆,752
+L,激光抑制机械方块 / 1xgt.blockcasings10@1,16,Stellite板,96
+L,激光抑制机械方块 / 1xgt.blockcasings10@1,16,Nitinol 60框架,16
+N,活性气体密闭机械方块 / 1xgt.blockcasings9@9,5918,Hastelloy-W框架,5918
+N,活性气体密闭机械方块 / 1xgt.blockcasings9@9,5918,Hastelloy-W板,35508
+N,活性气体密闭机械方块 / 1xgt.blockcasings9@9,5918,Hastelloy-W转子,5918
+N,活性气体密闭机械方块 / 1xgt.blockcasings9@9,5918,molten.polytetrafluoroethylene (L),3408768
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,UEV机械方块,12
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,力场发生器（UV）,8
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,4xNether Star线缆,32
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,高算力工作站 Mk-IV 原型,4
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,精密电子单元机械方块 Mk-III,4
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,Enriched Naquadah Alloy螺栓,128
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,小型Tairitsu齿轮,32
+P,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,14,molten.precious metals alloy (L),4608
+m,防辐射机械方块 / 1xgt.blockcasings3@12,6760,致密Lead板,40560
+m,防辐射机械方块 / 1xgt.blockcasings3@12,6760,Tungstensteel框架,6760
+m,防辐射机械方块 / 1xgt.blockcasings3@12,6760,wet.concrete (L),8760960
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,能量模块,256
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,任意ZPM电路板/量子主机/晶体超级计算机/湿件集群/生物处理器/顶级磁共振电路,256
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,GTX690战术核显卡/任意UHV电路板/湿件主机/生物超级计算机/光学集群/异星处理器/终极磁共振电路,128
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,Rhugnor板,128
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,发射器（UEV）,16
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,传感器（UEV）,16
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,进阶压缩聚变线圈方块,16
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,molten.neptunium (L),36864
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,molten.chromaticglass (L),36864
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,molten.abyssalalloy (L),36864
+K,进阶聚变线圈 II / 1xgtplusplus.blockcasings.6@1,16,molten.dragonblood (L),36864
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,任意IV电路板/纳米超级计算机/量子集群/晶体处理器/主机/精英磁共振电路,256
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,任意LuV电路板/量子超级计算机/湿件处理器/晶体集群/纳米主机/大师磁共振电路,128
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,下界合金块,128
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,Chromatic Glass板,128
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,电动马达（UEV）,32
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,电动活塞（UEV）,16
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,聚变机械方块 Mk-III,16
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,molten.fermium (L),18432
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,molten.chromaticglass (L),18432
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,molten.abyssalalloy (L),18432
+R,聚变机械方块 Mk-IV / 1xgtplusplus.blockcasings.6@0,16,molten.dragonblood (L),18432
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,亚空间机械外壳,64
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,血钢骨板,16
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,纤维化钢体,32
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,Naquadah Alloy板,64
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,Tritanium板,32
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,深空合金 Z-2螺丝,128
+B,血钢复合外壳 / 1xtile.erulindustry.subspace_casing@3,52,molten.polybenzimidazole (L),4608
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,HSS-S框架,4
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,Transcendent Metal环,8
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,Proto-Halkonite Steel螺丝,16
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,血钢肌束,8
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,血钢骨板,4
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,纤维化钢体,8
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,长Tritanium杆,8
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,电动马达（UIV）,1
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,电动活塞（UIV）,1
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,机械臂（UIV）,1
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,血钢神经侵入集群,2
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,血钢神经侵入处理器,4
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,molten.mutatedlivingsolder (L),576
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,lubricant (L),2000
+D,血钢驱动组件 / 1xtile.erulindustry.subspace_casing@4,8,molten.deepspacez2 (L),576
+O,强化无机机械方块 / 1xgt.blockcasings12@5,4852,Titanium板,29112
+O,强化无机机械方块 / 1xgt.blockcasings12@5,4852,Platinum板,9704
+O,强化无机机械方块 / 1xgt.blockcasings12@5,4852,化学惰性机械方块,4852
+O,强化无机机械方块 / 1xgt.blockcasings12@5,4852,编程电路1,0
+O,强化无机机械方块 / 1xgt.blockcasings12@5,4852,molten.polytetrafluoroethylene (L),698688
+Y,装配线方块 / 1xgt.blockcasings2@5,8,Steel板,32
+Y,装配线方块 / 1xgt.blockcasings2@5,8,Tungstensteel框架,8
+Y,装配线方块 / 1xgt.blockcasings2@5,8,机械臂（IV）,16
+Y,装配线方块 / 1xgt.blockcasings2@5,8,编程电路3,0
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,UEV机械方块,6
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,力场发生器（UV）,4
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,4xNether Star线缆,16
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,高算力工作站 Mk-IV 原型,2
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,精密电子单元机械方块 Mk-III,2
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,Enriched Naquadah Alloy螺栓,64
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,小型Tairitsu齿轮,16
+Z,精密电子单元机械方块 Mk-IV / 1xpreciseUnitCasing@3,8,molten.precious metals alloy (L),2304
+E,无尽线圈方块 / 1xgt.blockcasings5@11,6,GTX690战术核显卡/任意UHV电路板/湿件主机/生物超级计算机/光学集群/异星处理器/终极磁共振电路,6
+E,无尽线圈方块 / 1xgt.blockcasings5@11,6,2xInfinity导线,48
+E,无尽线圈方块 / 1xgt.blockcasings5@11,6,Infinity螺丝,48
+E,无尽线圈方块 / 1xgt.blockcasings5@11,6,硅岩通用绝缘箔,144
+E,无尽线圈方块 / 1xgt.blockcasings5@11,6,molten.draconiumawakened (L),3456
+Q,量子操纵者线圈方块 / 1xgtplusplus.blockcasings.4@4,6,无尽线圈方块,6
+Q,量子操纵者线圈方块 / 1xgtplusplus.blockcasings.4@4,6,1080k空间冷却单元,24
+Q,量子操纵者线圈方块 / 1xgtplusplus.blockcasings.4@4,6,双重Laurenium板,12
+Q,量子操纵者线圈方块 / 1xgtplusplus.blockcasings.4@4,6,分子线圈,6
+Q,量子操纵者线圈方块 / 1xgtplusplus.blockcasings.4@4,6,molten.quantum (L),3456
+T,Infinity Pipe Casing / 1xgt.blockcasings14@13,6,Infinity流体管道,24
+T,Infinity Pipe Casing / 1xgt.blockcasings14@13,6,Infinity板,24
+T,Infinity Pipe Casing / 1xgt.blockcasings14@13,6,Infinity框架,6
+T,Infinity Pipe Casing / 1xgt.blockcasings14@13,6,编程电路12,0
+p,基础光刻框架方块 / 1xgt.blockcasings8@11,5485,Naquadah Alloy框架,5485
+p,基础光刻框架方块 / 1xgt.blockcasings8@11,5485,Artherium-Sn板,32910
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,超生物突变电路基板,6
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,生物处理器单元,24
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,RAM芯片,96
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,深空合金 Z-3环,18
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,血钢神经网,24
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,血钢隔膜,12
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,传感器（UIV）,6
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,发射器（UIV）,3
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,血钢神经侵入集群,6
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,细Fluxed Electrum导线,96
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,薄Polybenzimidazole片,48
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,亚空间隔离玻璃,6
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,molten.mutatedlivingsolder (L),2592
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,molten.polybenzimidazole (L),1728
+h,血钢反馈阵列 / 1xtile.erulindustry.subspace_casing@5,16,biohmediumsterilized (L),3000
+r,仪式石 / 1xtile.ritualStone@0,100,黑曜石,400
+r,仪式石 / 1xtile.ritualStone@0,100,泥土粉末,100
+r,仪式石 / 1xtile.ritualStone@0,100,恶魔石板,300
+r,仪式石 / 1xtile.ritualStone@0,100,不完善的仪式石,100
+r,仪式石 / 1xtile.ritualStone@0,100,Vis aer,300
+r,仪式石 / 1xtile.ritualStone@0,100,Vis ignis,1800
+r,仪式石 / 1xtile.ritualStone@0,100,Vis terra,2400
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,Thaumium板,10758
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,世界盐,3586
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,Thaumium框架,1793
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,Vis ignis,14344
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,Vis aer,14344
+t,奥法机械方块 / 1xgt.blockcasings8@8,1793,Vis ordo,14344
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,UEV机械方块,2
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,Naquadah Alloy板,16
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,Europium板,8
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,仪式石,8
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,Platinum板,16
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,深空合金 Z-1螺丝,64
+w,白金矩阵外壳 / 1xtile.erulindustry.matrix_frame@0,20,molten.polybenzimidazole (L),2304

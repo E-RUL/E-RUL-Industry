@@ -91,30 +91,24 @@ abstract class IndustryScreen extends GuiContainer {
         fill(c,x,y,w,h);g.setColor(line);g.setStroke(new BasicStroke(.52f));g.drawRect(x,y,w,h);
     }
     void label(String s,int x,int y,int w,double size,Color color,int align){
+        glyphs(s,x,y,w,size,color,align);
+    }
+    private void glyphs(String s,int x,int y,int w,double size,Paint paint,int align){
         if(s==null||s.isEmpty())return;
         Font f=FONT.deriveFont(Font.BOLD,(float)size);
         double width=f.getStringBounds(s,g.getFontRenderContext()).getWidth();
         if(width>w)f=f.deriveFont((float)(size*w/width));
         FontMetrics fm=g.getFontMetrics(f);
-        g.setColor(color);g.setFont(f);
+        g.setPaint(paint);g.setFont(f);
         float px=(float)(x+align*(w-f.getStringBounds(s,g.getFontRenderContext()).getWidth())*.5);
         float py=(float)(y+(fm.getAscent()-fm.getDescent())*.5);
         g.drawString(s,px,py);
         if(size>9)g.drawString(s,px+.23f,py);
     }
     void effectLabel(String text, IndustryInk effect, int x, int center, int width, float desired) {
-        if (text == null || text.isEmpty()) return;
-        icons.add(() -> {
-            net.minecraft.client.gui.FontRenderer font = field_146297_k.field_71466_p;
-            float scale = Math.min(desired / font.field_78288_b, width / (float)Math.max(1, font.func_78256_a(text)));
-            GL11.glPushMatrix();
-            try {
-                GL11.glTranslatef(x, center - font.field_78288_b * scale / 2, 0);
-                GL11.glScalef(scale, scale, 1);
-                font.func_78276_b(effect.format(text), 0, 0, 0xffffffff);
-            } finally { GL11.glPopMatrix(); }
-        });
+        glyphs(text, x, center, width, desired, effect.panelPaint(x, center, width), 0);
     }
+    void overlay(Runnable draw) { icons.add(draw); }
     void text(String s,int x,int y,int w,Color c){label(s,x,y,w,8.6,c,0);}
     void pair(String a,String b,int x,int y,int w,Color c){
         text(a,x,y,w*45/100,soft);label(b,x+w*45/100,y,w-w*45/100,8.7,c,2);
@@ -163,7 +157,21 @@ abstract class IndustryScreen extends GuiContainer {
         super.func_73863_a(x,y,dt);
         if(hover!=null)func_146285_a(hover,x,y);
         else for(int j=hints.size()-1;j>=0;j--)if(hints.get(j).contains(mx,my)){
-            func_146283_a(java.util.Arrays.asList(messages.get(j).split("\n")),x,y);break;
+            java.util.List<String> lines = new ArrayList<>();
+            int max = Math.max(40, Math.min(245, field_146294_l - 38));
+            for(String line : messages.get(j).split("\n")){
+                if(line.isEmpty()) lines.add("");
+                while(!line.isEmpty()){
+                    String part = field_146289_q.func_78269_a(line, max);
+                    if(part.isEmpty()) part = line.substring(0,1);
+                    lines.add(part);
+                    line = line.substring(part.length());
+                }
+            }
+            int width = 0;
+            for(String line : lines) width = Math.max(width, field_146289_q.func_78256_a(line));
+            int anchor = x+width+20 <= field_146294_l || x >= width+22 ? x : field_146294_l-width-20;
+            func_146283_a(lines,anchor,Math.max(18,Math.min(y,field_146295_m-10*lines.size())));break;
         }
     }
     abstract int theme();
@@ -196,7 +204,7 @@ abstract class IndustryScreen extends GuiContainer {
         mx=x-field_147003_i;my=y-field_147009_r;
         mode=theme();
         state.setLength(0);
-        key(mode);key(view());key(revision);key(hit());
+        key(mode);key(IndustryInk.panelEffects());key(view());key(revision);key(hit());
         snapshot();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT|GL11.GL_CURRENT_BIT|GL11.GL_COLOR_BUFFER_BIT|
             GL11.GL_TEXTURE_BIT|GL11.GL_DEPTH_BUFFER_BIT|GL11.GL_SCISSOR_BIT|GL11.GL_LIGHTING_BIT);

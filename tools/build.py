@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--instance', type=Path, default=workspace/'B293')
 parser.add_argument('--libraries', type=Path, default=workspace/'MCROOT/libraries')
 parser.add_argument('--compile-support', type=Path, default=workspace/'_work/90_待清理/B-Addon-Refresh-QA')
+parser.add_argument('--output', type=Path, default=project/'dist', help='Directory for the offline jar and checksum')
 options = parser.parse_args()
 support = options.compile_support.resolve()
 mods = options.instance.resolve()/'mods'
@@ -26,7 +27,7 @@ for dep in [mods, libraries, support/'minecraft-srg.jar', support/'forge-srg.jar
 version = (project/'version.txt').read_text(encoding='utf8').strip()
 java = project/'src/main/java'
 res = project/'src/main/resources'
-dist = project/'dist'
+dist = options.output.resolve()
 dist.mkdir(exist_ok=True)
 jar = dist / f'E-RUL-Industry-{version}.jar'
 classpath = [support/'minecraft-srg.jar', support/'forge-srg.jar']
@@ -47,13 +48,15 @@ fluids = ['primal_serum', 'stabilizer', 'bound_yazi', 'plasma.hes', 'plasma.aus'
 alloys = ['z1', 'z2', 'z3']
 metals = alloys + ['veyr', 'dorn', 'nyth', 'myr', 'helion']
 fluids.append('hes_trifluoride')
-metal_labels = ['erulindustry.material.cooling']
-metal_items = {key+'_'+form for key in metals if key not in alloys for form in ('ingot', 'plate')}
+metal_labels = ['erulindustry.material.'+key for key in ('star_tungsten', 'star_tungsten_ring', 'yarong')]
+casting_forms = 'ingot plate stick stickLong gearGt gearGtSmall ring bolt screw rotor nugget'.split()
+metal_items = {key+'_'+form for key in metals if key not in alloys for form in casting_forms}
+metal_blocks = {key+'_block' for key in metals if key not in alloys}
 metal_fluids = {'hes_trifluoride'} | {key+'_molten' for key in metals}
 for key in metals:
     gt_name = 'deepspace'+key if key in alloys else key
     metal_labels.extend(['erulindustry.material.'+key, 'Material.'+gt_name, 'fluid.molten.'+gt_name])
-for directory, keys in [('items', metal_items), ('blocks', metal_fluids)]:
+for directory, keys in [('items', metal_items), ('blocks', metal_fluids | metal_blocks)]:
     folder = assets/'textures'/directory/'metals'
     if {icon.stem for icon in folder.glob('*.png')} != keys:
         raise ValueError('Unexpected metal textures in ' + directory)
@@ -114,6 +117,7 @@ for directory, keys in [('items', sprites), ('blocks', fluid_sprites)]:
         raise ValueError(f'Unmatched {directory} textures: {actual ^ set(keys)}')
 sprites += ['metals/'+key for key in sorted(metal_items)]
 fluid_sprites += ['metals/'+key for key in sorted(metal_fluids)]
+faces += ['metals/'+key for key in sorted(metal_blocks)]
 stellar_items = ['star_tungsten_'+shape for shape in ('fragment', 'lining', 'vessel', 'bearing')]
 forge_items = ['star_die', 'star_survey', 'star_array']
 sprites += ['stellar/'+key for key in stellar_items] + ['starforge/'+key for key in forge_items]
@@ -132,6 +136,16 @@ for layer in ('heart','vine','rim','root','bind','crown','chain','oath','altar',
     texture=assets/'textures/model'/f'seal_{layer}.png'
     if struct.unpack('>IIBB',texture.read_bytes()[16:26])!=(size,size,8,6):
         raise ValueError(f'Expected {size}px RGBA seal: {texture}')
+ritual = assets/'textures/effects/ritual'
+layers = {'blood':4096, 'thaum':4096, 'botany':4096, 'witch':4096, 'transit':2048}
+if {file.stem for file in ritual.glob('*.png')} != set(layers):
+    raise ValueError('Unexpected ritual textures')
+for layer, size in layers.items():
+    texture = ritual/(layer+'.png')
+    with texture.open('rb') as png:
+        header = png.read(26)
+    if header[:8] != b'\x89PNG\r\n\x1a\n' or header[12:16] != b'IHDR' or header[16:26] != struct.pack('>IIBB',size,size,8,6):
+        raise ValueError(f'Expected {size}px RGBA ritual layer: {texture}')
 with tempfile.TemporaryDirectory(dir=dist) as tmp:
     root = Path(tmp)
     # GTNH Ext Lib bundles FastUtil and GTNLLib's Java 8 record base.

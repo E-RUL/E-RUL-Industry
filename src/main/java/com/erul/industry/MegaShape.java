@@ -98,7 +98,7 @@ final class MegaShape {
         }
     }
 
-    private static IStructureElement<MegaIndustry> panel(Kind kind) {
+    private static IStructureElement<MegaIndustry> panel(Kind kind, boolean legacy) {
         HatchElementBuilder<MegaIndustry> h = buildHatchAdder(MegaIndustry.class);
         List<Class<? extends IMetaTileEntity>> special = specialHatches(kind);
         if (!special.isEmpty()) {
@@ -114,9 +114,48 @@ final class MegaShape {
             if (kind == Kind.STAR) ports.put(Beam.INPUT, 1);
             h.atLeast(ports);
         } else h.atLeast(InputBus, InputHatch, OutputBus, OutputHatch, Energy.or(ExoticEnergy));
-        return IndustryController.previewCasing(h).casingIndex(PulseTile.skin).hint(1)
-            .hint(() -> ports(kind))
-            .buildAndChain(SubspaceBlocks.STOCK, 0);
+        FactoryBlocks.Part plate = FactoryBlocks.panel(kind);
+        net.minecraft.block.Block block = legacy ? SubspaceBlocks.STOCK : plate.block();
+        int damage = legacy ? 0 : plate.meta;
+        IStructureElement<MegaIndustry> port = IndustryController.previewCasing(h).casingIndex(PulseTile.skin)
+            .hint(1).hint(() -> ports(kind)).buildAndChain(block, damage);
+        if (kind == Kind.MAGIC && MagicWorks.loaded(0))
+            port = ofChain(ofTileAdder(EssentiaWorks::attach, block, damage), port);
+        return port;
+    }
+
+    // One fixed block directly behind the desk selects ONE whole blueprint before any
+    // side effects (port additions, heat and glass checks). It is not a replaceable socket.
+    static int generation(MegaIndustry machine, IGregTechTileEntity base) {
+        int[] offset = new int[3];
+        machine.getExtendedFacing().getWorldOffset(new int[]{0,0,1}, offset);
+        World w = base.getWorld();
+        int x=base.getXCoord()+offset[0], y=base.getYCoord()+offset[1], z=base.getZCoord()+offset[2];
+        if (w == null || !w.func_72899_e(x,y,z)) return 28;
+        net.minecraft.block.Block block=w.func_147439_a(x,y,z);
+        int meta=w.func_72805_g(x,y,z);
+        if (block==PRECISION.block() && meta==PRECISION.meta) return 26;
+        FactoryBlocks.Part plate=machine.kind==Kind.MAGIC ? FactoryBlocks.Part.SIGIL : FactoryBlocks.Part.LINER;
+        // Unknown / missing markers deliberately select the current layout. Its fixed
+        // LOGIC element rejects the structure and reports the actual missing coordinate.
+        return block==plate.block() && meta==plate.meta ? 27 : 28;
+    }
+
+    static String piece(MegaIndustry machine, IGregTechTileEntity base) {
+        return machine.kind.piece(generation(machine,base));
+    }
+
+    // Keep identical process blocks shared. Use a separate alphabet for all legacy skins.
+    private static char old(char c) { return "SapfglncvmtIVMJGAdWbeui".indexOf(c) < 0 ? c : (char)(0x100+c); }
+
+    private static String[][] legacy(Kind kind) {
+        String[][] rows = LegacyMegaLayout.layers(kind);
+        for (String[] layer : rows) for (int i=0; i<layer.length; i++) {
+            char[] row = layer[i].toCharArray();
+            for (int j=0; j<row.length; j++) row[j] = old(row[j]);
+            layer[i] = new String(row);
+        }
+        return rows;
     }
 
     static synchronized IStructureDefinition<MegaIndustry> get(Kind kind) {
@@ -157,29 +196,53 @@ final class MegaShape {
         return ofChain(part(common), part(original));
     }
 
+    private static IStructureElement<MegaIndustry> viewport(IStructureElement<MegaIndustry> window) {
+        return ofChain(onElementPass(m -> m.bioGlass = 0, window),
+            ofBlockAdder((m, block, meta) -> {
+                int tier = bartworks.API.BorosilicateGlass.getTier(block, meta);
+                if (tier <= 0) return false;
+                m.bioGlass = Math.min(tier, m.bioGlass);
+                return true;
+            }, 1));
+    }
+
     private static IStructureDefinition<MegaIndustry> build(Kind kind) {
         StructureDefinition.Builder<MegaIndustry> b = IStructureDefinition.builder();
         b.addShape(kind.key, transpose(MegaLayout.layers(kind)));
-        IStructureElement<MegaIndustry> panel = panel(kind);
-        if (kind == Kind.MAGIC && MagicWorks.loaded(0))
-            panel = ofChain(ofTileAdder(EssentiaWorks::attach, SubspaceBlocks.STOCK, 0), panel);
-        b.addElement('S', panel);
+        b.addShape(kind.piece(27), transpose(ArchiveMegaLayout.layers(kind)));
+        b.addShape(kind.piece(26), transpose(legacy(kind)));
+        b.addElement('a', Casings.ChemicallyInertMachineCasing.asElement());
+        b.addElement('v', Casings.RadiantNaquadahAlloyCasing.asElement());
+        b.addElement('c', Casings.MiningOsmiridiumCasing.asElement());
+        b.addElement('f', Casings.AdvancedIridiumPlatedMachineCasing.asElement());
+        b.addElement('s', Casings.CoolantDuct.asElement());
+        b.addElement('m', Casings.RadiationProofMachineCasing.asElement());
+        b.addElement('p', Casings.BasicPhotolithographicFrameworkCasing.asElement());
+        b.addElement('O', Casings.StrengthenedInanimateCasing.asElement());
+        b.addElement('t', Casings.MagicalMachineCasing.asElement());
+        net.minecraft.item.ItemStack shell=gregtech.api.enums.ItemList.BlockHighPressureResistantCasing.get(1);
+        b.addElement('N', ofBlock(net.minecraft.block.Block.func_149634_a(shell.func_77973_b()),shell.func_77960_j()));
+        b.addElement(old('S'), panel(kind, true));
+        b.addElement('S', panel(kind, false));
+        for (FactoryBlocks.Part p : FactoryBlocks.Part.values())
+            if (!p.socket()) b.addElement(p.symbol, ofBlock(p.block(), p.meta));
         b.addElement('X', ofBlock(MegaCore.CORES[kind.ordinal()], 0));
-        b.addElement('a', part(ARMOR));
-        b.addElement('p', part(PRECISION));
-        b.addElement('f', part(FRAME));
-        b.addElement('g', part(GLASS));
-        b.addElement('l', part(PROJECTOR));
-        b.addElement('n', part(NERVE));
+        b.addElement(old('a'), part(ARMOR));
+        b.addElement(old('p'), part(PRECISION));
+        b.addElement(old('f'), part(FRAME));
+        b.addElement(old('g'), part(GLASS));
+        b.addElement(old('l'), part(PROJECTOR));
+        b.addElement(old('n'), part(NERVE));
         // Long runs are cladding. Couplers and drives remain mandatory at the working points.
-        b.addElement('c', facing(PRECISION, COIL));
-        b.addElement('v', facing(FRAME, CONDUIT));
-        b.addElement('m', facing(FRAME, PHASE));
-        b.addElement('t', facing(FRAME, TRACK));
-        b.addElement('I', part(COIL));
-        b.addElement('V', part(CONDUIT));
-        b.addElement('M', part(PHASE));
-        b.addElement('J', part(TRACK));
+        b.addElement(old('c'), facing(PRECISION, COIL));
+        b.addElement(old('v'), facing(FRAME, CONDUIT));
+        b.addElement(old('m'), facing(FRAME, PHASE));
+        b.addElement(old('t'), facing(FRAME, TRACK));
+        b.addElement(old('I'), part(COIL));
+        b.addElement(old('V'), part(CONDUIT));
+        b.addElement(old('M'), part(PHASE));
+        b.addElement(old('J'), part(TRACK));
+        if (kind == Kind.WORKS || kind == Kind.MAGIC) b.addElement('B', part(COMPOSITE));
         b.addElement('H', Casings.InfinityCoilBlock.asElement());
         b.addElement('L', Casings.LaserContainmentCasing.asElement());
         b.addElement('F', Casings.AdvancedFilterCasing.asElement());
@@ -188,35 +251,30 @@ final class MegaShape {
         b.addElement('K', Casings.AdvancedFusionCoilII.asElement());
         b.addElement('R', Casings.FusionMachineCasingMKIV.asElement());
         if (kind == Kind.SKY) {
-            b.addElement('G', facing(CASING, ARMOR));
+            b.addElement(old('G'), facing(CASING, ARMOR));
         } else if (kind == Kind.WORKS) {
-            b.addElement('A', ofChain(part(PRECISION), Casings.AssemblyLineCasing.asElement()));
+            b.addElement(old('A'), ofChain(part(PRECISION), Casings.AssemblyLineCasing.asElement()));
             b.addElement('Y', Casings.AssemblyLineCasing.asElement());
             b.addElement('Z', precise);
             b.addElement('C', Casings.CleanStainlessSteelMachineCasing.asElement());
-            b.addElement('d', facing(FRAME, ACTUATOR));
+            b.addElement(old('d'), facing(FRAME, ACTUATOR));
             b.addElement('D', part(ACTUATOR));
         } else if (kind == Kind.MATTER) {
-            b.addElement('i', ofChain(onElementPass(m -> m.bioGlass = 0, part(GLASS)),
-                ofBlockAdder((m, block, meta) -> {
-                    int tier = bartworks.API.BorosilicateGlass.getTier(block, meta);
-                    if (tier <= 0) return false;
-                    m.bioGlass = Math.min(tier, m.bioGlass);
-                    return true;
-                }, 1)));
+            b.addElement(old('i'), viewport(part(GLASS)));
+            FactoryBlocks.Part glass = FactoryBlocks.Part.VISION;
+            b.addElement('i', viewport(ofBlock(glass.block(), glass.meta)));
             b.addElement('Q', Casings.QuantumForceTransformerCoilCasing.asElement());
             b.addElement('T', ofChain(Casings.InfinityPipeCasing.asElement(), Casings.SpaceTimePipeCasing.asElement()));
             b.addElement('E', ofChain(Casings.InfinityCoilBlock.asElement(), Casings.EternalCoilBlock.asElement()));
         } else if (kind == Kind.MAGIC) {
             b.addElement('r', ofBlock(WayofTime.alchemicalWizardry.ModBlocks.ritualStone, 0));
             IStructureElement<MegaIndustry> platinum = ofBlock(MatrixBlocks.FRAME, 0);
-            b.addElement('W', ofChain(part(PRECISION), platinum));
+            b.addElement(old('W'), ofChain(part(PRECISION), platinum));
             b.addElement('w', platinum);
-            b.addElement('b', facing(CASING, COMPOSITE));
-            b.addElement('B', part(COMPOSITE));
-            b.addElement('e', facing(FRAME, FEEDBACK));
+            b.addElement(old('b'), facing(CASING, COMPOSITE));
+            b.addElement(old('e'), facing(FRAME, FEEDBACK));
             b.addElement('h', part(FEEDBACK));
-            b.addElement('u', facing(NERVE, CONSTRAINT));
+            b.addElement(old('u'), facing(NERVE, CONSTRAINT));
         }
         return b.build();
     }

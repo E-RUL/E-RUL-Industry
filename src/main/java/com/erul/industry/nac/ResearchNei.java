@@ -34,7 +34,7 @@ public final class ResearchNei extends RecipeMapFrontend {
     static void publish() {
         for(Node n:Node.PATH) {
             int step=n.ordinal()+1;
-            ItemStack key=new ItemStack(Items.field_151121_aF).func_151001_c("NAC 备料 "+step+" · "+n.title);
+            ItemStack key=new ItemStack(Items.field_151121_aF).func_151001_c("NAC 备料 "+step+"  "+n.title);
             GTRecipe recipe=new GTRecipe(false,n.price.materials(),new ItemStack[]{key},null,null,null,null,null,
                 new FluidStack[0],new FluidStack[0],1,0,step);
             recipe.setNeiDesc(String.format(java.util.Locale.ROOT,"%02d  %s    %,d 科研点",step,n.title,n.price.cost));

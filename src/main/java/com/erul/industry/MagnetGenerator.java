@@ -307,7 +307,7 @@ public final class MagnetGenerator extends IndustryController<MagnetGenerator> i
                 if (network) pendingMEWeight += weight * taken.field_77994_a;
                 else paidMetalUnits += units * taken.field_77994_a;
                 assimilation = remaining >= units && limit - metalWeight < weight
-                    ? "动力仓同化余量不足" : "电路 21 · 金属同化";
+                    ? "动力仓同化余量不足" : "电路 21  金属同化";
             }
         }
         return metalEnergy(metalWeight);
@@ -320,12 +320,12 @@ public final class MagnetGenerator extends IndustryController<MagnetGenerator> i
 
     private long assimilate(List<FluidStack> fluids, long budget) {
         mode = circuit();
-        if (mode != 20 && mode != 21) return skip("金属需主控电路 21 · 流体 20");
+        if (mode != 20 && mode != 21) return skip("金属需主控电路 21  流体 20");
         if (mode == 21 && tier() != 6) return skip("金属同化需要 VI 核心");
         if (mode == 21 && grade != 2) return skip("金属同化需要完全激发");
         if (budget <= 0) return skip("动力仓无同化余量");
         if (mode == 21) return assimilateMetal(budget);
-        assimilation = "电路 20 · 等待可用流体";
+        assimilation = "电路 20  等待可用流体";
         for (FluidStack f : fluids) {
             Supplement s = supplement(f.getFluid(), grade, tier());
             if (s == null || f.amount <= 0) continue;
@@ -337,7 +337,7 @@ public final class MagnetGenerator extends IndustryController<MagnetGenerator> i
             int paid = draw(new FluidStack(f, amount), false);
             if (paid > 0) {
                 additive = new FluidStack(f, paid);
-                assimilation = "电路 20 · 流体同化";
+                assimilation = "电路 20  流体同化";
                 return s.energy(paid, heat(grade));
             }
         }
@@ -432,13 +432,13 @@ public final class MagnetGenerator extends IndustryController<MagnetGenerator> i
         long voltage = output == null || !output.isValid() ? 0 : output.maxEUOutput();
         String amps = voltage <= 0 ? "—" : String.format(java.util.Locale.ROOT, "%.2f A", (double)actual / voltage);
         return new String[] {
-            String.format(java.util.Locale.ROOT, "%,d EU/t  ·  %s", actual, amps),
-            String.format(java.util.Locale.ROOT, "%d%%  ·  %.1f L/s", consoleLoad(), flowRate),
+            String.format(java.util.Locale.ROOT, "%,d EU/t  %s", actual, amps),
+            String.format(java.util.Locale.ROOT, "%d%%  %.1f L/s", consoleLoad(), flowRate),
             StatCollector.func_74837_a("erul.console.credit", String.format(java.util.Locale.ROOT, "%,d", credit)),
             batch && base > 0 ? StatCollector.func_74837_a("erul.console.bonus",
                 String.format(java.util.Locale.ROOT, "%.2f%%", 100.0 * extra / base)) : "",
             batch ? assimilation : "",
-            batch && grade >= 0 && grade < HEAT.length ? plasma(grade, litres).getLocalizedName() + "  ·  " + litres + " L" : "",
+            batch && grade >= 0 && grade < HEAT.length ? plasma(grade, litres).getLocalizedName() + "  " + litres + " L" : "",
             mMachine ? StatCollector.func_74837_a("erul.console.headroom", String.format(java.util.Locale.ROOT, "%,d", room())) : ""
         };
     }
@@ -446,13 +446,13 @@ public final class MagnetGenerator extends IndustryController<MagnetGenerator> i
         if (!mMachine) return "结构未成型";
         if (!getBaseMetaTileEntity().isAllowedToWork()) return "已停机";
         if (delivered == 0) return status;
-        return "核心 " + core + " · 线圈 " + coil + " · 回收 " + recovery + "/30 · " + load() + "% · " + rate();
+        return "核心 " + core + "  线圈 " + coil + "  回收 " + recovery + "/30  " + load() + "%  " + rate();
     }
     private String report() {
         long voltage = output == null ? 1 : Math.max(1, Math.min(2147483640L, output.maxEUOutput()));
         double flowRate = power == 0 ? 0 : litres * (double)delivered / power;
         return String.format(java.util.Locale.ROOT,
-            "核心 %d · 线圈 %d · 回收 %d/30\n负荷 %d%% · %.1f L/s\n同化 +%.2f%% · %.2f A%s\n%s\n%s\n待发 %s EU",
+            "核心 %d  线圈 %d  回收 %d/30\n负荷 %d%%  %.1f L/s\n同化 +%.2f%%  %.2f A%s\n%s\n%s\n待发 %s EU",
             core, coil, recovery, load(), flowRate, base == 0 ? 0 : 100.0 * extra / base,
             (double)delivered / voltage, voltage == 2147483640L ? " MAX" : "",
             delivered == 0 && credit == 0 || assimilation.isEmpty() ? status : assimilation,

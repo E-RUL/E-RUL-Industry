@@ -14,28 +14,82 @@ import net.minecraft.item.ItemStack;
 
 /** Only the three visible rows are synchronized. Viewer page and number entry belong to this container. */
 final class MegaMenu extends Container {
-    static final int CHECK = 1, ENABLE = 2, DISABLE = 3, TREE = 4, PREV = 5, NEXT = 6, MAX = 7, PSI_ON = 8, PSI_OFF = 9,
+    static final int CHECK = 1, ENABLE = 2, DISABLE = 3, TREE = 4, PREV = 5, NEXT = 6, MAX = 7,
         BEGIN = 10, APPLY = 11, CYCLE = 12, LOCK = 13, RELEASE = 14, DIGIT = 20, POWER = 40, SELECT = 64;
+    static final int SOURCE_BACK = 15, SOURCE_NEXT = 16, FOCUS = 17, LOCATE = 30;
     static final int FLAGS = 0, STAGE = 1, LIMIT = 2, CEILING = 3, SPEED = 4, PERCENT = 5, LANES = 6,
         STEP = 7, STATUS = 8, COUNT = 9, PAGE = 10, DRAW = 11, WORDS = 5, WAIT = DRAW + WORDS,
-        ACCESS = WAIT + 1, DETAIL = ACCESS + 2, TEXT = 20, HATCH = DETAIL + TEXT, CHOICE = HATCH + 1, MODE = CHOICE + TEXT, QUOTE = MODE + 1, ROWS = QUOTE + 1;
+        ACCESS = WAIT + 1, DETAIL = ACCESS + 2, TEXT = 20, HATCH = DETAIL + TEXT, CHOICE = HATCH + 1, MODE = CHOICE + TEXT, QUOTE = MODE + 1,
+        TARGET = QUOTE + 1, SOURCE_PAGE = TARGET + 1, SOURCES = SOURCE_PAGE + 1, TOKEN = SOURCES + 1,
+        BUSY = TOKEN + 1, LIST = BUSY + 1, ENTRY = 5, ROWS = LIST + 3 * ENTRY;
     static final int TABLE = 0, PARALLEL = 1, STATE = 2, DONE = 3, TOTAL = 5, PRODUCT = 7, DAMAGE = 8,
         REMAINING = 9, EU = 11, STARTUP = EU + WORDS, RATE = STARTUP + 2, PARTICLE = RATE + 1, FLUX = PARTICLE + 1,
         ROUTE = FLUX + 2, X = ROUTE + 1, Y = X + 1, Z = Y + 1, DIM = Z + 1, PAID = DIM + 1, OLD = PAID + 1;
     static final int REQUIRED = OLD + 8, STRIDE = REQUIRED + 1, VISIBLE = 3, FAULTS = ROWS + STRIDE * VISIBLE;
+    static final int OCCUPIED = FAULTS + FaultList.SIZE;
     final MegaIndustry machine;
-    final int[] data = new int[FAULTS + FaultList.SIZE];
+    final int[] data = new int[OCCUPIED + 1];
     private final EntityPlayer viewer;
     private final RecipeMap<?>[] openedStages;
     private final FaultList faults = new FaultList();
     private int page, refresh, choice, quote;
     private boolean wasLocked;
     private String preview = "";
+    private MegaInput focus;
+    private int sourcePage, token, shownRevision;
+    private final MegaInput[] shown = new MegaInput[VISIBLE];
+    private final int[] versions = new int[VISIBLE];
+    private void changeFocus(MegaInput input) {
+        focus = input;
+        choice = 0;
+        preview = "";
+        requested = -1;
+        token++;
+    }
+    private boolean current() {
+        return focus.live(machine) && (focus == machine.ordinary || machine.sockets.get(focus.id) == focus)
+            && focus.revision == shownRevision;
+    }
+    private boolean confirmed() {
+        long received = requested;
+        requested = -1;
+        return received == token && current();
+    }
+    private void sources(int[] next) {
+        if (!focus.live(machine) || focus != machine.ordinary && machine.sockets.get(focus.id) != focus)
+            changeFocus(machine.ordinary);
+        java.util.List<MegaInput> inputs = new java.util.ArrayList<>();
+        inputs.add(machine.ordinary);
+        for (MegaInput input : machine.sockets.values()) if (input.live(machine)) inputs.add(input);
+        sourcePage = Math.min(sourcePage, (inputs.size()-1)/VISIBLE);
+        next[TARGET] = inputs.indexOf(focus);
+        next[SOURCES] = inputs.size();
+        next[SOURCE_PAGE] = sourcePage;
+        next[BUSY] = focus != machine.ordinary && focus.busy(machine) ? 1 : 0;
+        if (shownRevision != focus.revision) { shownRevision = focus.revision; token++; }
+        for (int row = 0; row < VISIBLE; row++) {
+            int index = sourcePage*VISIBLE+row, at = LIST+row*ENTRY;
+            MegaInput input = index < inputs.size() ? inputs.get(index) : null;
+            if (shown[row] != input || input != null && versions[row] != input.revision) token++;
+            shown[row] = input;
+            if (input == null) continue;
+            versions[row] = input.revision;
+            next[at] = input.stage(machine)+1;
+            if (input.port == null) continue;
+            IGregTechTileEntity b = input.port.getBaseMetaTileEntity();
+            next[at+1] = b.getXCoord();
+            next[at+2] = b.getYCoord();
+            next[at+3] = b.getZCoord();
+            next[at+4] = input.busy(machine) ? 1 : 0;
+        }
+        next[TOKEN] = token;
+    }
     private long nextCheck, requested = -1;
     long feedback;
 
     MegaMenu(EntityPlayer player, MegaIndustry machine) {
         this.machine = machine;
+        focus = machine.ordinary;
         this.openedStages = machine.maps;
         this.viewer = player;
         for (int row = 0; row < 4; row++) for (int col = 0; col < 9; col++) {
@@ -80,18 +134,38 @@ final class MegaMenu extends Container {
         if (!func_75145_c(player) || player.field_70170_p.field_72995_K) return false;
         IGregTechTileEntity base = machine.getBaseMetaTileEntity();
         refresh = 0;
+        if (action == SOURCE_BACK || action == SOURCE_NEXT) {
+            sourcePage = Math.max(0, sourcePage + (action == SOURCE_NEXT ? 1 : -1));
+            return true;
+        }
+        if (action >= FOCUS && action < FOCUS+VISIBLE || action >= LOCATE && action < LOCATE+VISIBLE) {
+            if (!confirmed()) return false;
+            int row = action >= LOCATE ? action-LOCATE : action-FOCUS;
+            MegaInput input = shown[row];
+            if (input == null || versions[row] != input.revision || !input.live(machine)
+                || input != machine.ordinary && machine.sockets.get(input.id) != input) return false;
+            if (action < LOCATE) changeFocus(input);
+            else if (input.port != null) {
+                IGregTechTileEntity b = input.port.getBaseMetaTileEntity();
+                faults.reset();
+                faults.mark(4,b.getXCoord(),b.getYCoord(),b.getZCoord());
+            }
+            return true;
+        }
         if (action >= CYCLE && action <= RELEASE) {
-            if (!AssemblyWorks.selectable(machine.getRecipeMap())) return false;
+            int stage = focus.stage(machine);
+            if (focus != machine.ordinary || !current() || stage < 0 || !AssemblyWorks.selectable(machine.maps[stage])) return false;
             if (action == CYCLE) { choice++; return true; }
             // A second viewer or an input change can replace a menu row before this click arrives.
             long displayed = requested;
             requested = -1;
             if (displayed != quote || preview.isEmpty()) return false;
-            if (action == LOCK && (wasLocked || !machine.lockedRecipe.isEmpty()
-                    || !machine.choices.containsKey(preview))) return false;
-            if (action == RELEASE && (!wasLocked || !preview.equals(machine.lockedRecipe))) return false;
-            machine.lockedRecipe = action == RELEASE ? "" : preview;
-            machine.lockedProduct = machine.choices.getOrDefault(machine.lockedRecipe, "");
+            if (action == LOCK && (wasLocked || !focus.lockedRecipe.isEmpty()
+                    || !focus.choices.containsKey(preview))) return false;
+            if (action == RELEASE && (!wasLocked || !preview.equals(focus.lockedRecipe))) return false;
+            focus.lockedRecipe = action == RELEASE ? "" : preview;
+            focus.lockedProduct = focus.choices.getOrDefault(focus.lockedRecipe, "");
+            focus.revision++;
             machine.func_70296_d();
             return true;
         }
@@ -117,18 +191,14 @@ final class MegaMenu extends Container {
             if (requested > Integer.MAX_VALUE) requested = -1;
             return requested >= 0;
         }
-        if (action == PSI_ON || action == PSI_OFF) {
-            if (machine.kind != MegaLayout.Kind.MAGIC || action == PSI_ON && !ResearchHub.substitute(machine)) return false;
-            machine.useSubstitute = action == PSI_ON;
-        } else if (action == APPLY) {
+        if (action == APPLY) {
             if (requested < 1 || requested > machine.upgrades.parallel()) return false;
             machine.limit = (int) requested;
             requested = -1;
         } else if (action == MAX) machine.limit = Integer.MAX_VALUE;
         else if (action >= POWER && action <= POWER + MegaIndustry.UNLIMITED) machine.powerStep = action - POWER;
         else if (action >= SELECT && action < SELECT + machine.maps.length) {
-            if (!ResearchHub.unlocked(machine, machine.maps[action - SELECT])) return false;
-            machine.select(action - SELECT);
+            if (!confirmed() || !focus.assign(machine, action - SELECT)) return false;
         }
         else return false;
         machine.func_70296_d();
@@ -209,15 +279,12 @@ final class MegaMenu extends Container {
         int[] next = new int[data.length];
         boolean enabled = machine.getBaseMetaTileEntity().isAllowedToWork();
         next[FLAGS] = (machine.mMachine ? 1 : 0) | (enabled ? 2 : 0);
-        if (machine.kind == MegaLayout.Kind.MAGIC) {
-            if (ResearchHub.substitute(machine)) next[FLAGS] |= 4;
-            if (machine.useSubstitute) next[FLAGS] |= 8;
-        }
         for (int i = 0; i < machine.maps.length && i < 64; i++) {
             if (ResearchHub.unlocked(machine, machine.maps[i])) next[ACCESS + i / 32] |= 1 << (i % 32);
         }
         put(next, DETAIL, machine.detail, TEXT);
-        next[STAGE] = machine.manualEnabled() ? machine.selected : -1;
+        sources(next);
+        next[STAGE] = focus.stage(machine);
         next[LIMIT] = machine.getMaxParallelRecipes();
         next[CEILING] = machine.upgrades.parallel();
         next[SPEED] = machine.upgrades.speed();
@@ -225,17 +292,17 @@ final class MegaMenu extends Container {
         next[LANES] = machine.upgrades.lanes();
         next[STEP] = machine.powerStep;
         String displayed = "";
-        if (AssemblyWorks.selectable(machine.getRecipeMap())) {
-            if (!machine.lockedRecipe.isEmpty()) {
-                displayed = machine.lockedRecipe;
+        if (focus == machine.ordinary && next[STAGE] >= 0 && AssemblyWorks.selectable(machine.maps[next[STAGE]])) {
+            if (!focus.lockedRecipe.isEmpty()) {
+                displayed = focus.lockedRecipe;
                 next[MODE] = -1;
-                put(next, CHOICE, machine.lockedProduct, TEXT);
-            } else if (!machine.choices.isEmpty()) {
-                int size = machine.choices.size();
+                put(next, CHOICE, focus.lockedProduct, TEXT);
+            } else if (!focus.choices.isEmpty()) {
+                int size = focus.choices.size();
                 choice = Math.floorMod(choice, size);
-                displayed = new java.util.ArrayList<>(machine.choices.keySet()).get(choice);
+                displayed = new java.util.ArrayList<>(focus.choices.keySet()).get(choice);
                 next[MODE] = size;
-                put(next, CHOICE, (choice + 1) + "/" + size + " " + machine.choices.get(displayed), TEXT);
+                put(next, CHOICE, (choice + 1) + "/" + size + " " + focus.choices.get(displayed), TEXT);
             }
         }
         if (!preview.equals(displayed) || wasLocked != (next[MODE] < 0)) {
@@ -249,6 +316,7 @@ final class MegaMenu extends Container {
         next[WAIT] = machine.waiting.ordinal();
         java.util.List<MegaJob> rows = machine.jobs.isEmpty() ? machine.recent : machine.jobs;
         next[COUNT] = rows.size();
+        next[OCCUPIED] = machine.jobs.size();
         page = Math.min(page, lastPage());
         next[PAGE] = page;
         put(next, DRAW, machine.lastPower);
@@ -284,7 +352,7 @@ final class MegaMenu extends Container {
         if (i < 0 || i >= data.length) return;
         if (id % 2 == 0) { data[i] = value & 65535; return; }
         data[i] |= value << 16;
-        if (i == data.length - 1 && data[i] != 0) {
+        if (i == FAULTS + FaultList.SIZE - 1 && data[i] != 0) {
             System.arraycopy(data, FAULTS, faults.data, 0, FaultList.SIZE);
             FaultOverlay.show(faults);
             feedback = System.currentTimeMillis() + 1600;

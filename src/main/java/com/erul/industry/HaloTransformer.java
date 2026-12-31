@@ -26,7 +26,13 @@ public final class HaloTransformer implements IClassTransformer {
     private static final String INTERFACE="appeng.container.implementations.ContainerInterfaceTerminal";
     private static final String WIRELESS="com.asdflj.wtct.client.gui.container.ContainerWirelessDualInterfaceTerminal";
     private static final String QUICK="com.xyp.gtneverreset.common.gui.container.QuickEncodingTerminalContainer";
+    private static final String CPU="appeng.me.cluster.implementations.CraftingCPUCluster";
     private static final String TT_UPLOAD="com.tenkeitech.patternupload.PatternUploadService";
+    private static final String TT_NEI="com.tenkeitech.patternupload.PatternUploadNeiCategories";
+    private static final String ECO_GT="cn.dancingsnow.neoecoae.platform.gt.upload.Gt";
+    private static final String POOL="com.xyp.gtneverreset.common.me.routing.ProviderScorer";
+    private static final String ROUTES="com/erul/industry/JingweiRoutes";
+    private static final String GRID="Lappeng/api/networking/IGrid;";
     private static final String ECO_UPLOAD="cn.dancingsnow.neoecoae.crafting.upload.PatternUploadSession";
     private static final String UPLOAD="com/erul/industry/JingweiUpload";
     private static final String MP="Lnet/minecraft/entity/player/EntityPlayerMP;";
@@ -43,7 +49,7 @@ public final class HaloTransformer implements IClassTransformer {
         ClassReader reader=new ClassReader(bytes);
         ClassNode node=new ClassNode();
         reader.accept(node,0);
-        boolean changed=false;
+        boolean changed=target.equals(CPU) && batch(node);
         for (MethodNode method:node.methods) {
             if (upload(target,node.name,method)) changed=true;
             if (target.equals(GT_OVERLAY) && method.name.equals("onDrawBlockHighlight")
@@ -112,9 +118,109 @@ public final class HaloTransformer implements IClassTransformer {
         return writer.toByteArray();
     }
 
+    private static AbstractInsnNode prevOp(AbstractInsnNode i) {
+        if (i==null) return null;
+        do { i=i.getPrevious(); } while (i!=null && i.getOpcode()<0);
+        return i;
+    }
+
+    private static int local(AbstractInsnNode i) {
+        return i instanceof VarInsnNode && i.getOpcode()==ALOAD ? ((VarInsnNode)i).var : -1;
+    }
+
+    // AE rv3-1104. Keep pushPattern and getCondensedAEOutputs in place for the other
+    // transformers. Only the successful, real-delivery branch can extend a dispatch.
+    // Install power, task count and output edits together, or leave AE untouched.
+    private static boolean batch(ClassNode node) {
+        String cpu=node.name, task=cpu+"$TaskProgress", fin=cpu+"$finalOutput";
+        String stacks="[Lappeng/api/storage/data/IAEStack;", energy="Lappeng/api/networking/energy/IEnergyGrid;";
+        String batch="com/erul/industry/JingweiBatch", count="erul$dispatchCount";
+        for (FieldNode field:node.fields) if (field.name.equals(count)) return false;
+        for (MethodNode m:node.methods) {
+            if (!m.name.equals("executeCrafting") || !m.desc.equals("("+energy+"Lappeng/me/cache/CraftingGridCache;)V")) continue;
+            AbstractInsnNode charge=null, outputs=null, subtract=null;
+            int medium=-1, table=-1, pattern=-1, entry=-1, cost=-1;
+            for (AbstractInsnNode i:m.instructions.toArray()) {
+                if (invoke(i,cpu,"returnItems","(Lappeng/util/inv/MEInventoryCrafting;)V"))
+                    table=local(prevOp(i));
+                if (i instanceof FieldInsnNode && ((FieldInsnNode)i).name.equals("MODULATE")
+                        && prevOp(i) instanceof VarInsnNode && prevOp(i).getOpcode()==DLOAD) {
+                    if (charge!=null) return false;
+                    charge=prevOp(i);
+                    cost=((VarInsnNode)charge).var;
+                }
+                if (i instanceof MethodInsnNode) {
+                    MethodInsnNode call=(MethodInsnNode)i;
+                    if (call.name.equals("getBlockingMode") && local(prevOp(i))>=0) medium=local(prevOp(i));
+                    if (call.name.equals("consumeCraftSession") && call.owner.equals(task))
+                        entry=local(prevOp(prevOp(prevOp(i))));
+                    if (entry>=0 && call.desc.endsWith(")"+stacks) && local(prevOp(i))>=0
+                            && nextOp(i)!=null && nextOp(i).getOpcode()==ASTORE) {
+                        if (outputs!=null) return false;
+                        outputs=i;
+                        pattern=local(prevOp(i));
+                    }
+                }
+                if (outputs!=null && i instanceof FieldInsnNode && i.getOpcode()==PUTFIELD
+                        && ((FieldInsnNode)i).owner.equals(task) && ((FieldInsnNode)i).name.equals("value")
+                        && prevOp(i).getOpcode()==LSUB && prevOp(prevOp(i)).getOpcode()==LCONST_1)
+                    subtract=prevOp(prevOp(i));
+            }
+            if (medium<0 || table<0 || pattern<0 || cost<0 || entry<0 || subtract==null) return false;
+            node.fields.add(new FieldNode(ACC_PRIVATE|ACC_TRANSIENT,count,"I",null,null));
+            InsnList args=new InsnList();
+            args.add(new VarInsnNode(ALOAD,0));
+            args.add(new VarInsnNode(ALOAD,0));
+            args.add(new VarInsnNode(ALOAD,medium));
+            args.add(new VarInsnNode(ALOAD,pattern));
+            args.add(new VarInsnNode(ALOAD,table));
+            args.add(new VarInsnNode(ALOAD,entry));
+            args.add(new VarInsnNode(ALOAD,1));
+            args.add(new VarInsnNode(DLOAD,cost));
+            args.add(new VarInsnNode(ALOAD,0));
+            args.add(new FieldInsnNode(GETFIELD,cpu,"finalOutput","L"+fin+";"));
+            args.add(new MethodInsnNode(INVOKEVIRTUAL,fin,"isFakeCrafting","()Z",false));
+            args.add(new MethodInsnNode(INVOKESTATIC,batch,"dispatch","(L"+cpu+";Ljava/lang/Object;"
+                +"Lappeng/api/networking/crafting/ICraftingPatternDetails;Lnet/minecraft/inventory/InventoryCrafting;"
+                +"Ljava/util/Map$Entry;"+energy+"DZ)I",false));
+            args.add(new FieldInsnNode(PUTFIELD,cpu,count,"I"));
+            m.instructions.insertBefore(charge,args);
+            InsnList price=new InsnList();
+            price.add(new VarInsnNode(ALOAD,0));
+            price.add(new FieldInsnNode(GETFIELD,cpu,count,"I"));
+            price.add(new InsnNode(I2D));
+            price.add(new InsnNode(DMUL));
+            m.instructions.insert(charge,price);
+            InsnList expected=new InsnList();
+            expected.add(new VarInsnNode(ALOAD,0));
+            expected.add(new FieldInsnNode(GETFIELD,cpu,count,"I"));
+            expected.add(new MethodInsnNode(INVOKESTATIC,batch,"expected","("+stacks+"I)"+stacks,false));
+            m.instructions.insert(outputs,expected);
+            m.instructions.insertBefore(subtract,new VarInsnNode(ALOAD,0));
+            m.instructions.insertBefore(subtract,new FieldInsnNode(GETFIELD,cpu,count,"I"));
+            m.instructions.set(subtract,new InsnNode(I2L));
+            return true;
+        }
+        return false;
+    }
+
     // No add-on class is resolved by this transformer. Only their own transfer routines
     // may use the otherwise read-only AE inventory, and only for the current player.
     private static boolean upload(String target,String owner,MethodNode m) {
+        if (target.equals(TT_UPLOAD) && m.name.equals("discoverTargets")
+                && m.desc.startsWith("("+GRID+STACK+"Ljava/lang/String;)")) return tenkei(m);
+        if (target.equals(TT_NEI) && m.name.equals("lookup")
+                && m.desc.equals("(Ljava/util/List;Ljava/util/Map;Ljava/util/Map;)Ljava/util/Map;"))
+            return translate(m,"categories","Ljava/util/Map;Ljava/util/List;Ljava/util/Map;Ljava/util/Map;",0,1,2);
+        if (target.equals(ECO_GT+"RouteDiscovery") && m.name.equals("find")
+                && m.desc.equals("(Ljava/lang/Object;)Ljava/util/List;"))
+            return translate(m,"discover","Ljava/util/List;Ljava/lang/Object;Ljava/lang/Object;",0,1);
+        if (target.equals(ECO_GT+"PatternRoutes") && m.name.equals("match")
+                && m.desc.endsWith("/PatternContext;Z)Lcn/dancingsnow/neoecoae/crafting/upload/MatchResult;"))
+            return translate(m,"evaluate","Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;",1,2);
+        if (target.equals(POOL) && m.name.equals("score") && (m.access&ACC_STATIC)!=0
+                && m.desc.startsWith("(Lappeng/api/util/IInterfaceViewable;L"+INVENTORY+";Lgregtech/api/recipe/RecipeMap;Ljava/util/List;"+STACK+STACK))
+            return translate(m,"score","Ljava/lang/Object;Ljava/lang/Object;Lgregtech/api/recipe/RecipeMap;"+STACK,0,2,4);
         if (target.equals(NEE) && m.name.equals("packProcessRecipe")) {
             for (AbstractInsnNode i:m.instructions.toArray()) {
                 if (!invoke(i,PACKET.replace('.','/'),"<init>","("+TAG+TAG+")V")) continue;
@@ -199,6 +305,51 @@ public final class HaloTransformer implements IClassTransformer {
         return false;
     }
 
+    private static boolean translate(MethodNode m,String name,String args,int... locals) {
+        boolean changed=false;
+        for (AbstractInsnNode i:m.instructions.toArray()) if (i.getOpcode()==ARETURN) {
+            InsnList list=new InsnList();
+            for (int local:locals) list.add(new VarInsnNode(ALOAD,local));
+            list.add(new MethodInsnNode(INVOKESTATIC,ROUTES,name,"("+args+")Ljava/lang/Object;",false));
+            list.add(new TypeInsnNode(CHECKCAST,org.objectweb.asm.Type.getReturnType(m.desc).getInternalName()));
+            m.instructions.insertBefore(i,list);
+            changed=true;
+        }
+        return changed;
+    }
+
+    private static boolean tenkei(MethodNode m) {
+        AbstractInsnNode display=null, icon=null, test=null;
+        MethodInsnNode ids=null;
+        for (AbstractInsnNode i:m.instructions.toArray()) {
+            if (invoke(i,"appeng/api/util/IInterfaceViewable","shouldDisplay","()Z")) display=i;
+            if (invoke(i,"appeng/api/util/IInterfaceViewable","getDisplayRep","()"+STACK)) icon=i;
+            if (i.getOpcode()==INSTANCEOF && ((TypeInsnNode)i).desc.endsWith("/MTESuperCraftingInputME")) test=i;
+            if (i instanceof MethodInsnNode && ((MethodInsnNode)i).desc.endsWith("$TargetGroup;)Ljava/util/Set;"))
+                ids=(MethodInsnNode)i;
+        }
+        if (display==null || icon==null || test==null || ids==null || local(prevOp(ids))<0) return false;
+        int hatch=local(prevOp(display));
+        if (hatch<0 || hatch!=local(prevOp(test)) || hatch!=local(prevOp(icon))) return false;
+        InsnList check=new InsnList();
+        check.add(new VarInsnNode(ALOAD,hatch));
+        check.add(new VarInsnNode(ALOAD,1));
+        check.add(new MethodInsnNode(INVOKESTATIC,ROUTES,"visible","(ZLjava/lang/Object;"+STACK+")Z",false));
+        m.instructions.insert(display,check);
+        InsnList stamp=new InsnList();
+        stamp.add(new VarInsnNode(ALOAD,hatch));
+        stamp.add(new VarInsnNode(ALOAD,1));
+        stamp.add(new MethodInsnNode(INVOKESTATIC,ROUTES,"display","("+STACK+"Ljava/lang/Object;"+STACK+")"+STACK,false));
+        m.instructions.insert(icon,stamp);
+        InsnList machines=new InsnList();
+        machines.add(new VarInsnNode(ALOAD,hatch));
+        machines.add(new VarInsnNode(ALOAD,local(prevOp(ids))));
+        machines.add(new MethodInsnNode(INVOKESTATIC,ids.owner,ids.name,ids.desc,false));
+        machines.add(new MethodInsnNode(INVOKESTATIC,ROUTES,"controllers","(Ljava/lang/Object;Ljava/util/Set;)V",false));
+        m.instructions.insertBefore(test,machines);
+        return true;
+    }
+
     private static boolean invoke(AbstractInsnNode i,String owner,String name,String desc) {
         if (!(i instanceof MethodInsnNode)) return false;
         MethodInsnNode call=(MethodInsnNode)i;
@@ -224,6 +375,17 @@ public final class HaloTransformer implements IClassTransformer {
             begin.add(new MethodInsnNode(INVOKESTATIC,UPLOAD+"Slots","enterPool",
                 "("+PLAYER+"Lappeng/api/util/IInterfaceViewable;"+STACK+"Lnet/minecraft/inventory/Slot;)V",false));
         } else begin.add(new MethodInsnNode(INVOKESTATIC,UPLOAD+"Slots","enter","("+PLAYER+")V",false));
+        if (m.name.equals("uploadRecipePoolRow") || m.name.equals("extractRecipePoolConflict")) {
+            begin.add(new VarInsnNode(ALOAD,player==4 ? 3 : 2));
+            begin.add(new MethodInsnNode(INVOKESTATIC,UPLOAD+"Slots","grid","("+GRID+")V",false));
+        }
+        for (AbstractInsnNode i:m.instructions.toArray()) if (i instanceof MethodInsnNode
+                && ((MethodInsnNode)i).desc.endsWith(")"+GRID)) {
+            InsnList record=new InsnList();
+            record.add(new InsnNode(DUP));
+            record.add(new MethodInsnNode(INVOKESTATIC,UPLOAD+"Slots","grid","("+GRID+")V",false));
+            m.instructions.insert(i,record);
+        }
         LabelNode start=new LabelNode(), end=new LabelNode();
         begin.add(start);
         m.instructions.insert(begin);
@@ -261,9 +423,10 @@ public final class HaloTransformer implements IClassTransformer {
     }
 
     private static boolean matches(String type) {
-        return type.equals(NEE) || type.equals(PACKET+"$Handler") || type.equals(ENCODER)
+        return type.equals(CPU) || type.equals(NEE) || type.equals(PACKET+"$Handler") || type.equals(ENCODER)
             || type.equals(INTERFACE) || type.equals(WIRELESS) || type.equals(TT_UPLOAD)
-            || type.equals(ECO_UPLOAD) || type.equals(QUICK)
+            || type.equals(ECO_UPLOAD) || type.equals(QUICK) || type.equals(TT_NEI) || type.equals(POOL)
+            || type.equals(ECO_GT+"RouteDiscovery") || type.equals(ECO_GT+"PatternRoutes")
             || wandProtection(type) || type.equals(GT_OVERLAY) || type.equals(GT_MACHINE) || type.equals(GT_PIPE)
             || type.equals(UI_SETTINGS)
             || type.equals(GT_CABLE) || type.equals(GT_HANDLER)

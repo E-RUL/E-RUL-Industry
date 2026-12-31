@@ -533,7 +533,7 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         int psi = Math.min(beam.stock, required);
         int missing = required - psi;
         if (missing > 0 && (!legacy || legacyFluid(fluids, missing, false) < missing))
-            return waitFor("等待束缚态亚子束流 · 缺 " + missing + " Ψ", NO_RECIPE);
+            return waitFor("等待束缚态亚子束流  缺 " + missing + " Ψ", NO_RECIPE);
 
         // GT verifies both melts before mutating any stacks, including split and ME inputs.
         if (!r.isRecipeInputEqual(true, false, 1, fluids, items)) return NO_RECIPE;
@@ -656,9 +656,9 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
         List<String> lines = new ArrayList<>();
         lines.add(shortStatus());
         if (kind != REACTOR && mMaxProgresstime > 0)
-            lines.add("进度 " + mProgresstime + "/" + mMaxProgresstime + " t · " + (active ? getActualEnergyUsage() : 0) + " EU/t");
+            lines.add("进度 " + mProgresstime + "/" + mMaxProgresstime + " t  " + (active ? getActualEnergyUsage() : 0) + " EU/t");
         if (hasPort()) {
-            lines.add("虚能 " + buffer / UNIT + "/" + voidCapacity() / UNIT + " · 余 " + buffer % UNIT + " 点");
+            lines.add("虚能 " + buffer / UNIT + "/" + voidCapacity() / UNIT + "  余 " + buffer % UNIT + " 点");
             int stored = 0, capacity = 0, rate = 0, recent = 0;
             long tick = VoidHatch.serverTick(b);
             for (VoidHatch hatch : ports) {
@@ -669,50 +669,50 @@ public final class SubspacePlant extends IndustryController<SubspacePlant>
                 recent += hatch.traffic.recent(tick, VoidHatch.INTERVAL);
             }
             lines.add((kind == DISH ? "输出仓 " : "输入仓 ") + stored + "/" + capacity + " 虚能");
-            if (kind == DISH) lines.add("送出 " + recent + " 虚能/5t · " + rate + " 虚能/s");
-            else lines.add("入堆 " + receipts.total(tick) + " 虚能/s · 满载需 " + VOID_COST * CYCLE / REACTION_TICKS + "/s");
+            if (kind == DISH) lines.add("送出 " + recent + " 虚能/5t  " + rate + " 虚能/s");
+            else lines.add("入堆 " + receipts.total(tick) + " 虚能/s  满载需 " + VOID_COST * CYCLE / REACTION_TICKS + "/s");
         }
         if (kind == DISH) {
-            lines.add("捕捉 " + (active ? collected : 0) + " 点/t · " + receipts.total(now) + " 点/s");
+            lines.add("捕捉 " + (active ? collected : 0) + " 点/t  " + receipts.total(now) + " 点/s");
             lines.add("单机上限 " + COLLECT_RATE * CYCLE / UNIT + " 虚能/s");
             RiftLedger.Rift r = lock.isEmpty() ? null : RiftLedger.get(world).byId(lock);
             if (r == null) lines.add("未锁定裂隙");
             else {
-                lines.add("锁定 D" + r.dimension + " · " + r.x + ", " + r.y + ", " + r.z);
-                lines.add("稳定度 " + r.stability() * 100 / RiftLedger.LIMIT + "% · 供能稳定器 " + r.power);
+                lines.add("锁定 D" + r.dimension + "  " + r.x + ", " + r.y + ", " + r.z);
+                lines.add("稳定度 " + r.stability() * 100 / RiftLedger.LIMIT + "%  供能稳定器 " + r.power);
                 lines.add("共享逸出余量 " + r.remainingEscape() + "/" + r.escapeLimit() + " 点/t");
                 if (r.terminal) lines.add("§c裂隙已失稳");
                 else if (r.closing > 0) lines.add("裂隙正在闭合");
                 else if (r.escapeLimit() == 0) lines.add("等待裂隙恢复活动");
-                else if (r.power == 0) lines.add("§c失稳警报 · 稳定器断供，预计剩余 " + r.collapseTicks() + " t");
+                else if (r.power == 0) lines.add("§c失稳警报，稳定器断供，预计剩余 " + r.collapseTicks() + " t");
             }
         } else if (kind == REACTOR) {
             lines.add("反应 " + settledTicks + "/" + (branch == IDLE ? REACTION_TICKS : batchTicks) + " t");
-            lines.add("每批 " + VOID_COST + " 虚能 · 2,000,000 L 氢气");
+            lines.add("每批 " + VOID_COST + " 虚能  2,000,000 L 氢气");
             if (branch == GENERATE) lines.add("发电 " + (active && "发电中".equals(status) ? GENERATE_EU : 0) + " EU/t");
             else if (branch == RELEASE) lines.add("本批释放 " + (batchTicks == CYCLE ? 12_000 : YAZI_YIELD) + " 点自由亚子");
-            else lines.add("自由亚子 " + YAZI_YIELD + " 点/批 · 80%");
+            else lines.add("自由亚子 " + YAZI_YIELD + " 点/批  80%");
         } else if (kind == SIPHON) {
-            lines.add(groups + " 组 · " + storedPsi + "/" + psiCapacity() + " Ψ");
-            lines.add("吸取上限 " + groups * FreeYazi.POINTS_PER_COMB + " 点/s · 每 8 点产 " + groups + " Ψ");
+            lines.add(groups + " 组  " + storedPsi + "/" + psiCapacity() + " Ψ");
+            lines.add("吸取上限 " + groups * FreeYazi.POINTS_PER_COMB + " 点/s  每 8 点产 " + groups + " Ψ");
             lines.add("产能上限 " + FreeYazi.rate(groups) + " Ψ/s");
             lines.add("采集 " + (running && now - capturedAt < CYCLE ? collected : 0)
-                + " · 输出 " + (running && now - sentAt < CYCLE ? sent : 0) + " Ψ/s");
-            if (mMachine && band != null) lines.add("外扩 " + FreeYazi.RANGE + " 区块 · 自由亚子 "
+                + "  输出 " + (running && now - sentAt < CYCLE ? sent : 0) + " Ψ/s");
+            if (mMachine && band != null) lines.add("外扩 " + FreeYazi.RANGE + " 区块  自由亚子 "
                 + FreeYazi.get(world).inRange(band, Long.MAX_VALUE) + " 点");
-            if (outputBlocked && storedPsi > 0) lines.add("束流受阻 · 检查连接、过滤与下游余量");
+            if (outputBlocked && storedPsi > 0) lines.add("束流受阻  检查连接、过滤与下游余量");
         } else {
             lines.add("束缚态亚子 " + beam.stock + "/" + BeamTransport.CAPACITY + " Ψ");
-            lines.add("入库 " + receipts.total(now) + " · 实耗 " + consumed.total(now) + " Ψ/s");
+            lines.add("入库 " + receipts.total(now) + "  实耗 " + consumed.total(now) + " Ψ/s");
             if (legacyCredit > 0) lines.add("哈尔、奥斯旧库存抵扣 " + legacyCredit + " Ψ");
             if (mOutputFluids != null && mOutputFluids.length > 0 && mOutputFluids[0] != null) {
-                lines.add(mOutputFluids[0].getLocalizedName() + " · " + mOutputFluids[0].amount + " L");
+                lines.add(mOutputFluids[0].getLocalizedName() + "  " + mOutputFluids[0].amount + " L");
                 if (batchPsi > 0 && mMaxProgresstime > 0)
-                    lines.add("每批 " + batchPsi + " Ψ · 满载需 " + (long)batchPsi * CYCLE / mMaxProgresstime + " Ψ/s");
+                    lines.add("每批 " + batchPsi + " Ψ  满载需 " + (long)batchPsi * CYCLE / mMaxProgresstime + " Ψ/s");
             }
             if (producing != null) {
-                lines.add(producing.getLocalisedName() + " · " + ENERGIES[beamCircuit - 1] + " keV");
-                lines.add(RATE + "/s · 聚焦 100% · 待发送 " + owed);
+                lines.add(producing.getLocalisedName() + "  " + ENERGIES[beamCircuit - 1] + " keV");
+                lines.add(RATE + "/s  聚焦 100%  待发送 " + owed);
             }
         }
         return lines.toArray(new String[0]);

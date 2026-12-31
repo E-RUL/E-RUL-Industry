@@ -3,6 +3,7 @@ package com.erul.industry;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.culling.Frustrum;
 import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import java.util.*;
@@ -41,11 +42,13 @@ public final class PulseRenderer {
         PulseSignal s;World world;int last;double distance;
         final PulseAudio audio=new PulseAudio();
         boolean witness,retiring;
-        int reaction;
+        int reaction,mask;
         double loss;
         void accept(PulseSignal incoming){
             if(s==null || s.phase!=PulseTile.SHOT)loss=incoming.progress;
             else if(s.paid!=incoming.paid)reaction=20;
+            mask=RiftClamps.visibleMask(mask,incoming.mask,incoming.closing,
+                s!=null && s.rotation==incoming.rotation && incoming.id.equals(s.id));
             last=tick;
             s=incoming;
         }
@@ -125,16 +128,26 @@ public final class PulseRenderer {
         World w=Minecraft.func_71410_x().field_71441_e;
         if (w==null) return;
         PlantRenderer.render(tick+e.partialTicks,reduced);
+        Frustrum frustum=null;
         for(View v:views){
                 if(w!=v.world || v.retiring || v.distance>704)continue;
                 PulseSignal s=v.s;
+                if (s.phase==PulseTile.SHOT && s.age>=PulseTiming.END) {
+                    if (frustum==null) {
+                        frustum=new Frustrum();
+                        frustum.func_78547_a(RenderManager.field_78725_b,RenderManager.field_78726_c,RenderManager.field_78723_d);
+                    }
+                    int r=s.collapse>0 ? 80 : 62;
+                    if (!frustum.func_78548_b(s.x-r,s.y-r,s.z-r,s.x+1+r,s.y+1+r,s.z+1+r)) continue;
+                }
                 glPushAttrib(GL_ALL_ATTRIB_BITS);glPushMatrix();
                 try{
                     glTranslated(s.x+.5-RenderManager.field_78725_b,s.y+.5-RenderManager.field_78726_c,s.z+.5-RenderManager.field_78723_d);
                     glDisable(GL_TEXTURE_2D);glDisable(GL_LIGHTING);glDisable(GL_ALPHA_TEST);
                     glDisable(GL_CULL_FACE);glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glDepthMask(false);
                     glBlendFunc(GL_SRC_ALPHA,GL_ONE);
-                    draw(s,(w.func_82737_E()%72000)+e.partialTicks,s.collapse>0?min(20,tick-v.last+e.partialTicks):v.offset(e.partialTicks),v.distance,v.loss/RiftLedger.LIMIT,v.reaction>0);
+                    draw(v,(w.func_82737_E()%72000)+e.partialTicks,
+                        s.collapse>0?min(20,tick-v.last+e.partialTicks):v.offset(e.partialTicks),e.partialTicks);
                 }finally{glPopMatrix();glPopAttrib();}
             }
 
@@ -208,7 +221,10 @@ public final class PulseRenderer {
             for(int i=0;i<8;i++)arc(r+.18*j,y,t*.034*(j==1?-1:1)+i*PI/4,.67,.12+j*.08,j==0?LILAC:COLD,alpha*.84);
         }
     }
-    private static void draw(PulseSignal s,double t,double delta,double distance,double loss,boolean reaction){
+    private static void draw(View v,double t,double delta,float partial){
+        PulseSignal s=v.s;
+        double distance=v.distance,loss=v.loss/RiftLedger.LIMIT;
+        boolean reaction=v.reaction>0;
         boolean scan=s.phase==1,shot=s.phase==6;
         double age=shot?min(PulseTiming.END,s.age+delta):0;
         double f=shot?1:scan?s.age/(double)PulseTile.SCAN:s.progress/10000.;
@@ -307,9 +323,11 @@ public final class PulseRenderer {
                 fracture(360-260*seal,t,extent,open,loss);
                 sealWave(close);
             }
-            constraints(s,t);
             if(extent<=0)return;
-            rift(t,extent,open,loss,s.flow>0,close>0 || reaction);
+            int particles=Minecraft.func_71410_x().field_71474_y.field_74362_aa;
+            int motes=particles>=2 || distance>320 ? 0 : distance>160 || particles==1 || reduced ? 60 : 310;
+            rift(t,extent,open,loss,s.flow>0,close>0 || reaction,motes);
+            constraints(v,t,extent,open,loss,partial,particles);
         }
     }
     private static void edge(double[] a,double[] b,double f,double alpha){
@@ -386,24 +404,58 @@ public final class PulseRenderer {
         }
         glPopMatrix();
     }
-    private static void constraints(PulseSignal s,double t){
-        for(int i=0;i<RiftControl.SOCKETS;i++){
-            if((s.mask&(1<<i))==0)continue;
-            int x=RiftControl.x(i,s.rotation),z=RiftControl.z(i,s.rotation);
-            int dx=abs(x)>abs(z)?Integer.signum(x):0,dz=dx==0?Integer.signum(z):0;
-            double k=((t+3*i)%28)/28;
-            for(int left=-1;left<=1;left+=2)for(int up=-1;up<=1;up+=2){
-                double u=x+left*dz*2.32,v=z+left*dx*2.32,y=up*2.32;
-                ray(u+dx*10,y,v+dz*10,u+dx*3,y,v+dz*3,.11,LILAC,.65);
-                ray(u+dx*3,y,v+dz*3,x,0,z,.14,HOT,.58);
-                double length=10*(1-k),taper=unit(length/3);
-                bead(x+dx*length+left*dz*2.32*taper,y*taper,z+dz*length+left*dx*2.32*taper,.48,WHITE,.95);
+    // All clamps use one retained buffer. There is no tile access or particle spawning here.
+    private static final RiftClamps clamps = new RiftClamps();
+    private static final java.nio.FloatBuffer axes = org.lwjgl.BufferUtils.createFloatBuffer(16);
+    private static final java.nio.FloatBuffer projection = org.lwjgl.BufferUtils.createFloatBuffer(16);
+
+    private static void constraints(View v,double t,double extent,double open,double loss,float partial,int particles) {
+        PulseSignal s=v.s;
+        if (v.mask==0 || extent<=0 || open<=0) return;
+        Minecraft mc=Minecraft.func_71410_x();
+        glGetFloatv(GL_MODELVIEW_MATRIX,axes);
+        glGetFloatv(GL_PROJECTION_MATRIX,projection);
+        double pixel=2*v.distance/max(1.,abs(projection.get(5))*mc.field_71440_d);
+        double day=unit(.48+.78*cos(v.world.func_72826_c(partial)*TAU));
+        clamps.sample(v.mask,s.rotation,s.flow,t,loss,extent,open,v.distance,pixel,particles,reduced,
+            s.closing>0,axes.get(2),axes.get(6),axes.get(10));
+        // Opaque terrain and the already drawn fracture remain in the depth buffer. Rear and
+        // forward arms each have their own ink pass, so the foreground edge survives overlaps.
+        ribbons(0,clamps.split,day);
+        ribbons(clamps.split,clamps.count,day);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);
+    }
+
+    private static void ribbons(int from,int end,double day) {
+        if (from>=end) return;
+        boolean far=clamps.detail==0;
+        for(int layer=far||reduced?1:0;layer<4;layer++) {
+            glBlendFunc(GL_SRC_ALPHA,layer==1 || layer==2 ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+            glBegin(GL_QUADS);
+            double size=layer==0?2.24:layer==1?1:layer==2?.61:.21;
+            double alpha=layer==0?.135:layer==1?.97:layer==2?.975:(reduced?.22:.34+.31*day);
+            for(int k=from;k<end;k++) {
+                RiftClamps.Path p=clamps.paths[k];
+                int color=layer==0?0x466aff:layer==1?0x191447:layer==3?0xbbecff:
+                    !p.fore?0x8274fc:p.kind==RiftClamps.GRIP?0x9997ff:0x52dafa;
+                tint(color,alpha*p.power);
+                if(p.n==1) {
+                    double r=p.radius*(layer==3?.41:size);
+                    double x=p.x[0],y=p.y[0],z=p.z[0];
+                    double a=axes.get(0)*r,b=axes.get(4)*r,c=axes.get(8)*r;
+                    double u=axes.get(1)*r*1.35,v=axes.get(5)*r*1.35,w=axes.get(9)*r*1.35;
+                    glVertex3d(x+a,y+b,z+c);glVertex3d(x+u,y+v,z+w);
+                    glVertex3d(x-a,y-b,z-c);glVertex3d(x-u,y-v,z-w);
+                } else for(int i=1;i<p.n;i++) {
+                    knot(p,i-1,size);knot(p,i,size);knot(p,i,-size);knot(p,i-1,-size);
+                }
             }
-            double glow=.28+.6*pow(k,4);
-            ray(x,0,z,0,0,0,.08,LILAC,glow);
-            ray(x,0,z,0,0,0,.37,COLD,glow*.23);
-            bead(x*(1-k),0,z*(1-k),.46,WHITE,.9);
+            glEnd();
         }
+    }
+
+    private static void knot(RiftClamps.Path p,int i,double w) {
+        glVertex3d(p.x[i]+w*p.dx[i],p.y[i]+w*p.dy[i],p.z[i]+w*p.dz[i]);
     }
     private static void sealWave(double close){
         double wave=unit((close-78)/22);
@@ -415,7 +467,7 @@ public final class PulseRenderer {
         }
         globe(2.8*(1-wave),LILAC,(1-wave)*.6,10);
     }
-    private static void rift(double t,double extent,double open,double loss,boolean restrained,boolean reacting){
+    private static void rift(double t,double extent,double open,double loss,boolean restrained,boolean reacting,int motes){
         int layers=48+(int)(48*extent),rim=reacting?0xffdb97:loss>.69?HOT:restrained?COLD:LILAC;
         glPushMatrix();glTranslated(0,FOCUS,0);glRotated(RiftControl.angle(t),0,1,0);
         glScaled(RiftControl.breadth(loss),RiftControl.height(loss)/72,RiftControl.breadth(loss));
@@ -455,7 +507,7 @@ public final class PulseRenderer {
             }
             glEnd();
         }
-        for(int j=0;j<310;j++){
+        for(int j=0;j<motes;j++){
             double a=j*2.39996+t*.011,h=(j*.618+t*.0018)%1;
             int i=(int)(96*h);if(i>layers || i<96-layers)continue;
             double k=(j*.31+t*(.005+.006*loss))%1;

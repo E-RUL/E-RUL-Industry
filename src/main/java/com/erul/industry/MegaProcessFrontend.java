@@ -55,10 +55,10 @@ final class MegaProcessFrontend extends RecipeMapFrontend {
         ItemStack tool = MegaChemistry.catalyst(info.recipe);
         if (tool == null) return;
         boolean bulk = info.recipeMap == MegaChemistry.QUANTUM;
-        info.drawText(bulk ? "大宗催化剂仓 · 每种在制配方占一件" : "催化剂仓 · 常驻一件，免损耗");
+        info.drawText(bulk ? "大宗催化剂仓  每种在制配方占一件" : "催化剂仓  常驻一件，免损耗");
         for (Object line : Minecraft.func_71410_x().field_71466_p.func_78271_c(tool.func_82833_r(), 170))
             info.drawText(line.toString());
-        info.drawText(bulk ? "完工释放 · 全部物品与流体同时产出" : "专仓不入样板，普通原料照常扣除");
+        info.drawText(bulk ? "完工释放  全部物品与流体同时产出" : "专仓不入样板，普通原料照常扣除");
     }
 
     @Override public List<Pos2d> getItemInputPositions(int n) { return grid(n, 5, 5, 4); }

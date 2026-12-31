@@ -94,14 +94,14 @@ final class ParticleRecipes {
             CONDUIT.stack(), DeepSpace.part(3, OrePrefixes.ring, 2), NEURAL_MESH.stack());
 
         reaction = add(REACTIONS, recipe().fluidInputs(Hydrogen.getGas(2_000_000))
-            .setNEIDesc("每批另耗 2,400 虚能 · 400 t（20 秒）", "80% 向附近注入 240,000 点自由亚子", "20% 仅发电 31,457,280 EU/t × 400 t")
+            .setNEIDesc("每批另耗 2,400 虚能  400 t（20 秒）", "80% 向附近注入 240,000 点自由亚子", "20% 仅发电 31,457,280 EU/t × 400 t")
             .duration(REACTION_TICKS).eut(0));
         // Index the non-consumable plate. Show the rate and cost of the smallest complete array.
         ItemStack plate = PLATE.stack();
         plate.field_77994_a = 0;
         int groups = PlantLayout.MIN_COMBS;
         siphon = add(CAPTURE, recipe(plate).itemOutputs(icon(BeamTransport.YAZI, FreeYazi.rate(groups))).fake()
-            .setNEIDesc("图示 3 组满载 · 捕获板外扩 12 区块", "每组每秒吸取至多 2,000 点，每 8 点产出组数等量的 Ψ",
+            .setNEIDesc("图示 3 组满载  捕获板外扩 12 区块", "每组每秒吸取至多 2,000 点，每 8 点产出组数等量的 Ψ",
                 "3 / 6 / 9 / 12 组上限 2,250 / 9,000 / 20,250 / 36,000 Ψ/s", "每组缓存 131,072 Ψ")
             .duration(CYCLE).eut(groups * COMB_EU));
         FluidStack plasma = Helium.getPlasma(1000);
@@ -117,7 +117,7 @@ final class ParticleRecipes {
         aus = transmute(recipe(infused), SubspaceMetals.aus.getMolten(2304), 1024);
         // Index the retired fluid for GT input-hatch filtering. No process creates it any more.
         add(TARGETS,recipe().fluidInputs(bound(1)).itemOutputs(icon(BeamTransport.YAZI,1)).fake()
-            .setNEIDesc("旧库存仅限哈尔、奥斯 · 每升抵 1 Ψ").duration(1).eut(0));
+            .setNEIDesc("旧库存仅限哈尔、奥斯  每升抵 1 Ψ").duration(1).eut(0));
         direct(Particle.PHOTON,Redstone);
         direct(Particle.ELECTRON,Copper);
         direct(Particle.PROTON,target("hydrogen",Hydrogen));
@@ -152,7 +152,7 @@ final class ParticleRecipes {
     private static GTRecipe transmute(GTRecipeBuilder target, FluidStack metal, int cost) {
         boolean coupled = target.getFluidInputs().length == 2;
         GTRecipe r = add(TARGETS, target.fluidOutputs(metal).special(icon(BeamTransport.YAZI, 1)).specialValue(cost)
-            .setNEIDesc("无电路 · " + (coupled ? "仅限束流 " : "束流输入 ") + cost + " Ψ / 批")
+            .setNEIDesc((coupled ? "仅限束流 " : "束流输入 ") + cost + " Ψ / 批")
             .duration(CYCLE).eut(RECIPE_UIV));
         metals.add(r);
         return r;
@@ -177,7 +177,7 @@ final class ParticleRecipes {
         for (int i=0;i<ENERGIES.length;i++) {
             GTRecipeBuilder builder = dust==null ? recipe().fluidInputs(((FluidStack)target).copy()) : recipe(dust.func_77946_l());
             GTRecipe r=add(TARGETS,builder.circuit(i+1).itemOutputs(icon(particle,1))
-                .setNEIDesc("电路 "+(i+1)+" · "+ENERGIES[i]+" keV · 聚焦 100%", "束流输出仓合计 4,096/s")
+                .setNEIDesc("电路 "+(i+1)+"  "+ENERGIES[i]+" keV  聚焦 100%", "束流输出仓合计 4,096/s")
                 .duration(CYCLE).eut(RECIPE_UIV));
             beams.add(new BeamRecipe(r,particle,i+1));
         }

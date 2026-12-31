@@ -19,7 +19,7 @@ import java.lang.ref.WeakReference;
 public final class StatusHatch extends MTEHatch {
     public static final int ID=31895;
     static ItemStack item;
-    private static final String[] MODES={"自动 · 抑制需求或运行","运行中","等待物料","异常或缺电","加工进度","生命活性","已成型"};
+    private static final String[] MODES={"自动  抑制需求或运行","运行中","等待物料","异常或缺电","加工进度","生命活性","已成型"};
     private int mode;
     private byte output;
     private WeakReference<MTEMultiBlockBase> link;
@@ -32,7 +32,7 @@ public final class StatusHatch extends MTEHatch {
         super(id,"erulindustry.status_hatch","状态检测仓",10,0,new String[]{
             "可换伊甸园、模块、生命矩阵的白金外壳或震爆器面板仓位",
             "正面输出红石。右键读数，螺丝刀切换模式，潜行逆序切换",
-            "自动模式 · 增殖模块输出下一批抑制需求，其他机器输出运行状态"});
+            "自动模式  增殖模块输出下一批抑制需求，其他机器输出运行状态"});
     }
     private StatusHatch(String name,String[] desc,ITexture[][][] textures){super(name,10,0,desc,textures);}
     @Override public StatusHatch newMetaEntity(IGregTechTileEntity b){return new StatusHatch(mName,mDescriptionArray,mTextures);}

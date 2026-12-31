@@ -17,7 +17,7 @@ import static gregtech.api.enums.ItemList.*;
 final class ResearchNode {
     static final int MATRIX = 11, WAREHOUSE = 17, FACTORY = 20, PROCESS = 116, MAGIC = 148, END = 169;
     static final int[] START = {0, MATRIX, WAREHOUSE, 20,36,52,68,84,100,116,123,127,130,137,MAGIC,END};
-    static final String[] TABS = {"NAC","矩阵","经纬","极夜","星刻","天穹","天工","万象","灵枢"};
+    static final String[] TABS = {"NAC","矩阵","样板","冶金","微纳","聚变","总装","重构","术式"};
     private static final Kind[] KINDS = Kind.values();
     private static final NacUpgrades.Node[] NAC = NacUpgrades.Node.values();
     private static final ItemList[] ACTUATORS = {Robot_Arm_UIV, Emitter_UIV, Electric_Pump_UIV,
@@ -135,7 +135,7 @@ final class ResearchNode {
         "witch_distillery","witch_spinning","witch_kettle","witch_cauldron","witch_oven"
     };
 
-    final int id, page, index, points, rate, work;
+    final int id, page, index, points, work;
     final FactoryUpgrades.Node factory;
     final String name, effect;
     final RecipeMap<?> map;
@@ -156,14 +156,15 @@ final class ResearchNode {
         index = id - START[page];
         factory = id >= FACTORY && id < PROCESS ? new FactoryUpgrades.Node(index) : null;
         points = id < MATRIX ? NAC[id].points() : 0;
-        int seconds;
+        // Historic cost factors set the total CWU only. The actual input is never capped.
+        int seconds, weight;
         if (id >= PROCESS) {
             map = stage(page, index);
             Process spec = WORK[id - PROCESS];
             name = map == null ? "" : MegaStages.title(map);
             effect = "开放" + name;
             parents = spec.parents;
-            rate = spec.packs >= 2048 ? 1024 : spec.packs >= 512 ? 512 : spec.packs >= 128 ? 128 : 48;
+            weight = spec.packs >= 2048 ? 1024 : spec.packs >= 512 ? 512 : spec.packs >= 128 ? 128 : 48;
             seconds = spec.seconds;
         } else {
             map = null;
@@ -171,24 +172,23 @@ final class ResearchNode {
                 name = NAC[id].title();
                 effect = NAC[id].effect();
                 parents = id == 10 ? new int[]{9} : id == 9 ? new int[]{6,7,8} : id >= 3 ? new int[]{id-3} : new int[0];
-                rate = 16 + 8 * (id/3);
+                weight = 16 + 8 * (id/3);
                 seconds = 20 + 10 * id;
             } else if (id < WAREHOUSE) {
                 name = (index < 3 ? "稳态符文 " : "扩容符文 ") + FactoryUpgrades.RANK[index%3];
-                effect = index < 3 ? "单颗风险降至 " + MatrixUpgrades.risk(100,index+1)+"%" : "每批 " + Ritual.LIMITS[index+1]+" 颗";
+                effect = index < 3 ? "单颗风险降至 " + MatrixUpgrades.risk(100,index+1)+"%" : "并行上限 " + Ritual.LIMITS[index+1];
                 parents = index%3 == 0 ? new int[0] : new int[]{index-1};
-                rate = 32;
+                weight = 32;
                 seconds = 45 * (index%3 + 1);
             } else if (id < FACTORY) {
-                name = "经纬扩容 " + FactoryUpgrades.RANK[index];
+                name = "样板扩容 " + FactoryUpgrades.RANK[index];
                 effect = "全队主仓各 " + (index+2)*1024 + " 槽";
                 parents = index == 0 ? new int[0] : new int[]{index-1};
-                rate = 16;
+                weight = 16;
                 seconds = 30 * (index+1);
             } else {
                 name = factory.name();
-                effect = factory.branch.effect(factory.rank-1) + " → " + factory.branch.effect(factory.rank)
-                    + (id == PROCESS-1 ? " · 虚能替代" : "");
+                effect = factory.branch.effect(factory.rank-1) + " → " + factory.branch.effect(factory.rank);
                 int col = index%4;
                 int[] previous = col == 0 ? new int[0] : new int[]{index-1};
                 if (index >= 4) {
@@ -196,11 +196,11 @@ final class ResearchNode {
                     previous[previous.length-1] = index >= 12 ? index-4 : col;
                 }
                 parents = previous;
-                rate = 64 << col;
+                weight = 64 << col;
                 seconds = new int[]{180,360,720,1200}[col];
             }
         }
-        work = seconds * 20 * rate;
+        work = seconds * 20 * weight;
     }
 
     private static RecipeMap<?> stage(int page, int index) {
@@ -228,9 +228,9 @@ final class ResearchNode {
         switch (id) {
             case 133: return "电路装配线免印刻";
             case 135: return "科研装配线免逐件数据棒";
-            case 136: return "凝聚态原液装配 · 需蜂群";
-            case 139: return "物液全出 · 每配方占一件催化剂";
-            case 151: return "单件冶炼 · 源质直送仓或 ME";
+            case 136: return "凝聚态原液装配  需蜂群";
+            case 139: return "物液全出  每配方占一件催化剂";
+            case 151: return "单件冶炼  源质直送仓或 ME";
             default: return effect;
         }
     }

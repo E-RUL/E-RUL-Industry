@@ -79,7 +79,7 @@ final class JingweiScreen extends IndustryScreen {
         drawings.put(new Rectangle(x, y, 16, 16), stack);
     }
     private ItemStack drawnAt(int x, int y) {
-        if (x >= 12 && x < 192 && y >= 35 && y < 107) {
+        if (n("Tab") != JingweiMenu.BOARD && x >= 12 && x < 192 && y >= 35 && y < 107) {
             x = 13 + (x - 12) / 18 * 18;
             y = 36 + (y - 35) / 18 * 18;
         }
@@ -90,7 +90,7 @@ final class JingweiScreen extends IndustryScreen {
     private boolean readOnly() { return n("Tab") > 0 && n("Tab") < 3 && n("Scope") == JingweiMenu.RECORDED; }
     private boolean drop(int x, int y, ItemStack stack) {
         int pos = cell(x, y);
-        if (pos < 0 || n("Tab") == 0 || readOnly()) return false;
+        if (pos < 0 || n("Tab") == 0 || readOnly() || n("Tab") == JingweiMenu.BOARD && pos >= 20) return false;
         NBTTagCompound edit = gridCommand("marker", pos);
         edit.func_74782_a("Sample", stack.func_77955_b(new NBTTagCompound()));
         submit(edit);
@@ -146,6 +146,7 @@ final class JingweiScreen extends IndustryScreen {
         NBTTagCompound command = command(action, pos);
         NBTTagCompound shown = cells.func_150305_b(pos);
         command.func_74768_a("Slot", shown.func_74762_e("Slot"));
+        command.func_74772_a("Revision", state.func_74763_f("Revision"));
         command.func_74772_a("Token", shown.func_74763_f("Token"));
         return command;
     }
@@ -158,6 +159,12 @@ final class JingweiScreen extends IndustryScreen {
     }
     private void change(String action, int number) { submit(command(action, number)); }
     private int cell(int x, int y) {
+        if (n("Tab") == JingweiMenu.BOARD) {
+            x -= field_147003_i + 93;
+            y -= field_147009_r + 34;
+            if (x < 0 || x >= 180 || y < 0 || y >= 72 || x / 18 + n("Page") * 10 >= 256) return -1;
+            return x / 18 + 10 * (y / 18);
+        }
         x -= field_147003_i + 12;
         y -= field_147009_r + 35;
         if (navigation || x < 0 || x >= 180 || y < 0 || y >= 72) return -1;
@@ -176,6 +183,13 @@ final class JingweiScreen extends IndustryScreen {
             swallowed = button;
             return;
         }
+        if (pos >= 0 && button == 2) {
+            swallowed = button;
+            lastToken = 0;
+            if (n("Tab") == 0 && cells.func_150305_b(pos).func_74764_b("Icon")) submit(gridCommand("board", pos));
+            return;
+        }
+        if (n("Tab") == JingweiMenu.BOARD && pos >= 20) { swallowed = button; return; }
         if (button == 0 || button == 1) {
             if (pos >= 0) {
                 swallowed = button;
@@ -233,6 +247,7 @@ final class JingweiScreen extends IndustryScreen {
         super.func_146286_b(x, y, button);
     }
     @Override protected void func_73869_a(char c, int code) {
+        if (n("Tab") == JingweiMenu.BOARD && code == Keyboard.KEY_ESCAPE) { change("closeBoard", 0); return; }
         if (navigation && code == Keyboard.KEY_ESCAPE) { navigation = false; return; }
         if (!typing) { super.func_73869_a(c, code); return; }
         if (code == Keyboard.KEY_ESCAPE) { typing = false; return; }
@@ -279,10 +294,11 @@ final class JingweiScreen extends IndustryScreen {
     }
     @Override void content() {
         drawings.clear();
+        if (n("Tab") == JingweiMenu.BOARD) { board(); return; }
         Sigil.brand(g, 22, 15, mode, ink, tint);
         String title = flag("Mirror") ? tr("mirror") : tr("title");
         if (n("Tab") == 0 && !navigation && state.func_74764_b("Group")) {
-            label(stage(value("Group")) + "  ·  " + n("Filtered"), 39, 10, 106, 10, ink, 0);
+            label(stage(value("Group")) + "  " + n("Filtered"), 39, 10, 106, 10, ink, 0);
             tooltip(title, 11, 5, 136, 22);
         } else label(title, 39, 10, 108, 10, ink, 0);
         label((flag("Active") ? "ME  " : tr("offline") + "  ") + n("Size") + " / " + n("Capacity"),
@@ -357,6 +373,36 @@ final class JingweiScreen extends IndustryScreen {
         tooltip(tr("batch_tip"), 69, footer, 113, 14);
         label(tr("orders") + " " + n("Pending"), 243, footer + 7, 62, 8.7, gold, 1);
     }
+    private void board() {
+        card(11, 6, 294, I - 11, face, edge);
+        ItemStack product = ItemStack.func_77949_a(state.func_74775_l("Product"));
+        if (product != null) icon(product, 20, 11);
+        line("#" + (n("Focus") + 1) + "  " + (product == null ? "" : product.func_82833_r()), 41, 19, 119, ink);
+        line(stage(value("Stage")), 163, 19, 90, gold);
+        control(258, 11, 39, tr("back"), "closeBoard", 0);
+        fill(edge, 19, 30, 278, 1);
+        String[] rows = {"tools", "fluids", "encoded_item", "encoded_fluid"};
+        for (int i=0; i<40; i++) {
+            int x = 93 + i%10 * 18, y = 34 + i/10 * 18;
+            boolean enabled = i%10 + n("Page")*10 < 256;
+            if (i%10 == 0) label(tr(rows[i/10]), 17, y+8, 72, 8.6, i<20 ? ink : soft, 2);
+            if (!enabled) continue;
+            card(x, y, 17, 17, i<20 ? paper : mix(face,edge,.25f), i<20 ? edge : face);
+            NBTTagCompound shown = cells.func_150305_b(i);
+            if (shown.func_74764_b("Icon")) icon(ItemStack.func_77949_a(shown.func_74775_l("Icon")), x+1,y+1);
+        }
+        tooltip(tr("ghost_help"), 16,34,74,36);
+        tooltip(tr("read_only"), 16,70,74,36);
+        int row = I-21;
+        control(19,row,17,"‹","page",n("Page")-1);
+        label((n("Page")+1)+"/"+n("Pages"), 38,row+7,37,8,ink,1);
+        control(76,row,17,"›","page",n("Page")+1);
+        line(tr(value("Note").isEmpty() ? "board_help" : value("Note")), 100,row+7,192,
+            value("Note").isEmpty() ? soft : red);
+        status(true);
+        label(tr("board_cost"), 14,H-16,288,8.5,soft,1);
+    }
+
     private void scopeButton(int y, int scope, String title, String list, String help, boolean enabled) {
         button(196, y, 109, 14, tr(title) + "  " + n(list + "Size"),
             enabled ? () -> change("scope", scope) : null, n("Scope") == scope);
@@ -374,7 +420,7 @@ final class JingweiScreen extends IndustryScreen {
             }
         });
         control(251, 35, 54, marked > 0 ? tr("clear") + " " + marked : tr("select_all"), "markAll", 0);
-        tooltip(filter + "  ·  " + n("Filtered") + "\n" + tr("categories_tip") + "\n" + tr("connected") + n("Connected"),
+        tooltip(filter + "  " + n("Filtered") + "\n" + tr("categories_tip") + "\n" + tr("connected") + n("Connected"),
             196, 35, 52, 14);
         if (!selected) {
             label(tr("connected") + n("Connected"), 196, 65, 109, 9, gold, 1);
@@ -392,7 +438,9 @@ final class JingweiScreen extends IndustryScreen {
         label(tr("priority") + " " + n("Priority"), 217, 76, 65, 8.4, ink, 1);
         control(284, 69, 21, "+", "priority", 1);
         control(196, 86, 20, "÷2", "scale", -1);
-        label(tr("factor") + " ×" + n("Factor"), 217, 93, 65, 8.4, ink, 1);
+        control(218, 86, 64, flag("BatchOrder") ? tr("order_batch") : tr("fixed") + " ×" + n("Factor"),
+            "batch", flag("BatchOrder") ? 0 : 1);
+        tooltip(tr("dispatch_tip"), 196, 86, 109, 14);
         control(284, 86, 21, "×2", "scale", 1);
     }
     private int stride() { return 2 * Math.max(3, (I - 62) / 15); }
@@ -407,9 +455,9 @@ final class JingweiScreen extends IndustryScreen {
             String title = stage(entry.func_74779_i("Title"));
             int count = entry.func_74762_e("Count");
             int x = 12 + 148 * (i % 2), y = 35 + 15 * (i / 2);
-            button(x, y, 145, 14, fit(title, 107, false) + "  ·  " + count,
+            button(x, y, 145, 14, fit(title, 107, false) + "  " + count,
                 () -> switchGroup(key), key.equals(value("GroupKey")));
-            tooltip(title + " · " + count, x, y, 145, 14);
+            tooltip(title + "  " + count, x, y, 145, 14);
         }
         int y = I - 22;
         btn(12, y, 20, 15, "‹", categoryPage == 0 ? null : () -> categoryPage--);
@@ -462,11 +510,12 @@ final class JingweiScreen extends IndustryScreen {
             }
         }
         card(x, 109, 96, height, face, edge);
-        label(tr(title), x + 4, 116, 68, 8.3, gold, 0);
+        String heading = tr(title);
+        label(heading, x + 4, 116, 68, 8.3, gold, 0);
         label(Integer.toString(size), x + 73, 116, 18, 8, soft, 2);
         int y = 122 + Math.max(0, (height - 35) / 3);
         if (size == 0) label(tr("none"), x + 4, y + 8, 87, 8.3, soft, 0);
-        StringBuilder amounts = new StringBuilder(tr(title));
+        StringBuilder amounts = new StringBuilder(heading);
         for (int i = 0; i < entries.func_74745_c(); i++) {
             NBTTagCompound entry = entries.func_150305_b(i);
             ItemStack stack = ItemStack.func_77949_a(entry.func_74775_l("Icon"));
@@ -500,7 +549,15 @@ final class JingweiScreen extends IndustryScreen {
         if (flag("Escrow") && value("Note").isEmpty()) status = "returning";
         String label = tr(status) + (status.equals("ready") ? " ×" + num(n("Available")) : "");
         if (status.equals("supply") && state.func_74764_b("Missing")) label = deficit();
+        if (!value("MissingTools").isEmpty() && value("Note").isEmpty())
+            label = tr("missing_tools") + " " + value("MissingTools");
         line(label, 204, I + 17, 97, status.equals("ready") || status.equals("expanded") ? gold : red);
+        if (n("Tab") == JingweiMenu.BOARD) {
+            line(tr("single") + "  " + n("ToolSize"), 186, I + 34, 114, ink);
+            line(tr("auto") + "  " + n("AutoSize"), 186, I + 49, 114, ink);
+            line(tr("read_only"), 186, I + 64, 114, soft);
+            return;
+        }
         if (n("Options") == 0) {
             text(tr("held") + " " + n("Items") + " + " + n("Fluids"), 186, I + 34, 115, soft);
             text(tr(readOnly() ? "auto_hint" : n("Tab") < 3 ? "ghost_hint" : "supply_hint"), 186, I + 51, 115, ink);

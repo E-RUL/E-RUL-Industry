@@ -95,6 +95,7 @@ final class MegaJob {
         }
     }
 
+    String input = "";
     final long key, duration, ignition;
     int stage;
     final int count, voltage;
@@ -213,6 +214,7 @@ final class MegaJob {
     NBTTagCompound save() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.func_74772_a("key", key);
+        if (!input.isEmpty()) tag.func_74778_a("socket",input);
         tag.func_74768_a("stage", stage);
         tag.func_74778_a("table", table);
         tag.func_74778_a("title", name);
@@ -243,6 +245,7 @@ final class MegaJob {
         prepaid = paid.length == 0 ? BigInteger.ZERO : new BigInteger(paid);
         this.power = power;
         key = tag.func_74763_f("key");
+        input = tag.func_74779_i("socket");
         int old = tag.func_74762_e("stage");
         if (tag.func_74764_b("table")) {
             table = tag.func_74779_i("table");

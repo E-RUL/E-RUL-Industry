@@ -37,7 +37,7 @@ final class EdenScreen extends IndustryScreen {
         header(mode==0?"EDEN":"PARADISE LOST","「伊甸园」-「失乐园」",m.formed,checked,1);
         int n=m.count,k=m.stage;
         if(m.issue!=0&&checked){
-            hero(EdenCheck.label(m.issue)+(m.issue>=32?"   现为 "+EdenCheck.actual(t.getBaseMetaTileEntity().getWorld(),m.px,m.py,m.pz):""),EdenCheck.pos(m.px,m.py,m.pz)+"   ·   "+m.issues+" 处问题已定位",0,0,k);
+            hero(EdenCheck.label(m.issue)+(m.issue>=32?"   现为 "+EdenCheck.actual(t.getBaseMetaTileEntity().getWorld(),m.px,m.py,m.pz):""),EdenCheck.pos(m.px,m.py,m.pz)+"  "+m.issues+" 处问题已定位",0,0,k);
         }else{
             hero(STAGE[k]+"    /    "+(mode==0?"伊甸园":"失乐园")+"     "+issue(),
                 "累计增殖  "+num(t.growth)+(k<3?" / "+num(m.goal):"")+" 团    "+m.seconds+" 秒    "+(k==3?100:50)+"%",
@@ -58,7 +58,7 @@ final class EdenScreen extends IndustryScreen {
             boolean legacy=t.modules.func_70301_a(i)!=null;
             boolean hot=over(x,y,145,row-1)&&u!=0;
             card(x,y,145,row-1,hot?mix(face,tint,.18f):face,hot?tint:edge);
-            if(legacy){text("旧模块 · 取出后转换",x+26,y+row/2,113,gold);continue;}
+            if(legacy){text("旧模块  取出后转换",x+26,y+row/2,113,gold);continue;}
             text(POSITION[i]+"  "+(u==0?"空机位":u==1?"增殖":"分化"),x+6,y+row/2,51,u==0?soft:ink);
             if(u!=0){
                 int p=m.detail[6*i+1];
@@ -76,7 +76,7 @@ final class EdenScreen extends IndustryScreen {
             btn(x,I+58,117,16,"返回总览",()->go(0));
         }else if(page==1){
             text("◇  成长详情",x,I+6,117,gold);
-            for(int i=0;i<4;i++)pair(STAGE[i],num(m.ages[i])+" 团 · "+m.ages[4+i]+" 秒",x,I+21+i*15,117,k==i?gold:ink);
+            for(int i=0;i<4;i++)pair(STAGE[i],num(m.ages[i])+" 团  "+m.ages[4+i]+" 秒",x,I+21+i*15,117,k==i?gold:ink);
         }else if(page==2){
             text("◇  "+issue(),x,I+6,118,gold);
             pair("主体",m.formed?"已成型":"未成型",x,I+22,116,m.formed?ink:red);

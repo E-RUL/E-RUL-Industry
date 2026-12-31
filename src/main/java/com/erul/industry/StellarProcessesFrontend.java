@@ -25,7 +25,7 @@ final class StellarProcessesFrontend extends RecipeMapFrontend {
     @Override public Pos2d getSpecialItemPosition() { return new Pos2d(16, 24); }
 
     // GT 会把 mSpecialItems 加入 NEI 的 getIngredients()。粒子只绘制在输入行左侧的预留格，
-    // 不进入 Shift 填充、经纬和 AE 样板的物品清单。首个输入格的坐标已包含 GT 窗口偏移。
+    // 不进入 Shift 填充、超集成总成和 AE 样板的物品清单。首个输入格的坐标已包含 GT 窗口偏移。
     @Override @SideOnly(Side.CLIENT)
     public void drawNEIOverlays(CachedDefaultRecipe page) {
         super.drawNEIOverlays(page);

@@ -110,8 +110,8 @@ final class Panel {
         }
     }
     private void binding(Settings cfg,int y) {
-        String label=cfg.aeBound ? "ME 已绑定 · 重新绑定" : "ME 未绑定 · 点击绑定";
-        if (cfg.aeBindingArmed) label="等待绑定 · 点击取消";
+        String label=cfg.aeBound ? "ME 已绑定  重新绑定" : "ME 未绑定  点击绑定";
+        if (cfg.aeBindingArmed) label="等待绑定  点击取消";
         button(Kind.BINDING,16,y,200,21,label,0);
     }
     private void slider(Settings.Value key,int y) {
@@ -160,9 +160,9 @@ final class Panel {
                 note(222,"伤害覆盖同时控制基础伤害和攻击范围。");
                 break;
             case 7:
-                text(113,"经纬虚拟催化  ·  "+(!cfg.on(CATALYST)?"记录已关":cfg.on(CIRCUIT)?"记录已开（含电路）":"记录已开（不含电路）"));
+                text(113,"虚拟催化剂  "+(!cfg.on(CATALYST)?"记录已关":cfg.on(CIRCUIT)?"记录已开（含电路）":"记录已开（不含电路）"));
                 note(130,"右键「记录催化剂」切换零耗模具标记。\n同时开启「保留编程电路」可标记零耗电路。");
-                note(171,"NEI 填入 GT 加工样板时一并记录工段。未装 TT 时用经纬标记。装有 TT 时共用标记，超级样板总成仍按原规则领料。");
+                note(171,"NEI 填入 GT 加工样板时一并记录工段。未装 TT 时用样板标记。装有 TT 时共用标记，超级样板总成仍按原规则领料。");
                 note(212,"过滤切割流体后，机器仍需正常供液。");
                 break;
             case COMMON:
@@ -175,7 +175,7 @@ final class Panel {
             case 9:
                 Ability tool=cfg.gtTool();
                 summary=tool==null?"GT 工具已关":tool.label+"已开";
-                button(Kind.TOOLS,16,103,200,27,"GT 工具   ·   "+(tool==null?"选择工具":tool.label)+"   >",0);
+                button(Kind.TOOLS,16,103,200,27,"GT 工具  "+(tool==null?"选择工具":tool.label)+"   >",0);
                 text(138,"建筑核心");
                 choices(CORE,151,"建造核心","天使核心","破坏核心");
                 text(178,new String[]{cfg.allowsHeld(BUILD)?"副手拿建材，主手可持物。":"主手空，副手拿建材。","使用副手选材，可对空放置。","破坏核心无掉落。"}[cfg.get(CORE)]);
@@ -228,7 +228,7 @@ final class Panel {
                         heldOption(GT_TOOLS[i],126,40+i*27,90,24);
                     }
                     note(178,selected.detail);
-                    button(Kind.PIN,85,221,131,21,"常用位置 · GT 工具",0);
+                    button(Kind.PIN,85,221,131,21,"常用位置  GT 工具",0);
                     break;
                 }
                 title=selected.label;
@@ -280,7 +280,7 @@ final class Panel {
                 break;
             case HISTORY:
                 title="放置历史";
-                summary=(history.page+1)+" / "+history.pages+" 页 · "+history.total+" 项";
+                summary=(history.page+1)+" / "+history.pages+" 页  "+history.total+" 项";
                 if (history.lines.isEmpty()) note(80,"暂无永久加速目标");
                 for (int i=0;i<history.lines.size();i++) {
                     button(Kind.TEXT,16,39+i*22,159,21,history.lines.get(i),0);

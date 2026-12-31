@@ -16,32 +16,28 @@ import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 /** Opt-in charging is independent of jobs. All debits and refunds use the persisted local reserve. */
-public final class MagicHatch extends MTEHatch {
+public class MagicHatch extends MTEHatch {
     private static final String[] KEY = {"aspect", "soul", "spring"};
-    private static final String[] NAME = {"源流仓", "血契仓", "灵泉仓"};
+    static final String[] NAME = {"源流仓", "血契仓", "灵泉仓"};
     private static final String[][] HELP = {
-        {"灵枢 · 正面紧贴源质罐，附近接 Vis 中继器", "各缓存 65,536 源质或 1,000,000 厘 Vis",
-            "也可正面紧贴已联网的神秘能源源质供应器或普通注魔供应器",
-            "开启采集后按订单补足源质，退料存本仓 · 不接进阶注魔供应器",
-            "阿卡西记录常驻免源质，Vis 另计 · 螺丝刀启停采集"},
-        {"灵枢 · 手持已绑定的气血宝珠右击放入", "空手右击取回 · 其它物品右击查看",
-            "阿蒙克气血宝珠常驻免 LP · 其它血球按灵魂网络扣款"},
-        {"灵枢 · 正面紧贴魔力池或成型巫术祭坛", "可存 200,000,000 Mana 和 1,000,000 祭坛能量",
-            "永恒魔力池或阿斯加德蒲公英常驻免 Mana · 无限之蛋免祭坛能量", "手持右击放入 · 空手右击取回",
-            "螺丝刀启停独立采集 · 右击查看存量"}
+        {"直连 ME 线，开启采集后按订单提取神秘能源源质，需 1 个频道。",
+            "正面可接源质罐，附近可接 Vis 中继器。",
+            "阿卡西记录免配方源质。Vis 不足时每点消耗 1 单位对应原始源质。"},
+        {"放入绑定的气血宝珠，按配方从灵魂网络提取 LP。", "阿蒙克气血宝珠免 LP。"},
+        {"正面接魔力池或巫术祭坛，右击设置采集。",
+            "永恒魔力池或阿斯加德蒲公英免魔力，无限之蛋免祭坛能量。"}
     };
-    private final int type;
+
+    final int type;
     private final MagicReserve reserve = new MagicReserve(this::func_70296_d);
     private final Map<String, Integer> stock = reserve.entries();
-    private boolean charging;
-    private int page;
-    private boolean fault;
+    boolean charging, fault;
 
     MagicHatch(int type) {
         super(31922 + type, "erulindustry.magic_" + KEY[type], NAME[type], 10, type == 2 ? 2 : 1, HELP[type]);
         this.type = type;
     }
-    private MagicHatch(String name, String[] desc, ITexture[][][] textures, int type) {
+    MagicHatch(String name, String[] desc, ITexture[][][] textures, int type) {
         super(name, 10, type == 2 ? 2 : 1, desc, textures);
         this.type = type;
     }
@@ -59,30 +55,25 @@ public final class MagicHatch extends MTEHatch {
     int room(String key) { return reserve.room(key, capacity(key)); }
     void deposit(String key, int amount) { reserve.deposit(key, amount, capacity(key)); }
 
-    boolean offer(MagicLedger ledger, Map<String, Integer> fees, int tier) {
+    boolean offer(MagicLedger ledger, java.util.Set<String> fees, int tier) {
         if (type == 1) {
-            if (!MagicWorks.loaded(1) || tier == 0 && !fees.containsKey(MagicCost.LP)) return false;
+            if (!MagicWorks.loaded(1) || tier == 0 && !fees.contains(MagicCost.LP)) return false;
             ItemStack orb = func_70301_a(0);
             if (MagicSources.Soul.tier(orb) < Math.max(1, tier)) return false;
-            if (fees.containsKey(MagicCost.LP)) new MagicSources.Soul(orb).offer(ledger);
+            if (fees.contains(MagicCost.LP)) new MagicSources.Soul(orb).offer(ledger);
             return true;
         }
-        for (String key : fees.keySet()) {
+        for (String key : fees) {
             if (stock.containsKey(key)) ledger.offer(key, this, reserve.account(key, capacity(key), null));
         }
         return false;
     }
 
-    boolean faces(TileEntity tile) {
-        return charging && isValid() && getBaseMetaTileEntity().isAllowedToWork()
-            && front(getBaseMetaTileEntity()) == tile;
+    int stored(String key) { return stock.getOrDefault(key, 0); }
+    void network(MagicLedger ticket) {
+        if (this instanceof AspectHatch && charging && MagicWorks.loaded(0) && Loader.isModLoaded("thaumicenergistics"))
+            MagicNetwork.offer((AspectHatch)this, ticket);
     }
-
-    void network(MagicLedger ticket, Map<String, Integer> fees) {
-        if (type == 0 && charging && MagicWorks.loaded(0) && Loader.isModLoaded("thaumicenergistics"))
-            MagicNetwork.offer(this, front(getBaseMetaTileEntity()), ticket, fees);
-    }
-
     void offerNetwork(MagicLedger ticket, Object grid, String key, MagicReserve.Supply supply) {
         ticket.offer(key, grid, reserve.account(key, capacity(key), supply));
     }
@@ -114,7 +105,7 @@ public final class MagicHatch extends MTEHatch {
     }
 
     private void writeStock(NBTTagCompound tag) {
-        if (stock.isEmpty()) return;
+        if (stock.isEmpty()) { tag.func_82580_o("magicReserve"); return; }
         NBTTagCompound values = new NBTTagCompound();
         for (Map.Entry<String, Integer> e : stock.entrySet()) values.func_74768_a(e.getKey(), e.getValue());
         tag.func_74782_a("magicReserve", values);
@@ -141,19 +132,22 @@ public final class MagicHatch extends MTEHatch {
     }
 
     private static void tell(EntityPlayer player, String s) { player.func_145747_a(new ChatComponentText(s)); }
-    private static boolean permitted(IGregTechTileEntity b, EntityPlayer player) {
+    static boolean permitted(IGregTechTileEntity b, EntityPlayer player) {
         return VoidEndpoint.authorized(b.getOwnerUuid(), player.func_110124_au());
     }
     @Override public void onScrewdriverRightClick(ForgeDirection face, EntityPlayer player,
             float x, float y, float z, ItemStack tool) {
         IGregTechTileEntity base = getBaseMetaTileEntity();
-        if (!base.isServerSide() || type == 1 || !permitted(base, player)) return;
-        charging = !charging;
+        if (!base.isServerSide() || type == 1 || !canUse(player)) return;
+        setCharging(!charging);
+        tell(player, NAME[type] + (charging ? "  已开启采集" : "  已停止采集"));
+    }
+    void setCharging(boolean value) {
+        if (type == 1) return;
+        charging = value;
         fault = false;
         func_70296_d();
-        tell(player, NAME[type] + (charging ? " · 已开启独立采集，虚能替代时仍采集" : " · 已停止采集，缓存仍可用"));
     }
-
     static boolean trophy(int school, ItemStack held) {
         if (held == null || held.field_77994_a <= 0 || JingweiMarkers.carrier(held)) return false;
         if (school == 2 && com.erul.industry.nac.ResearchPayment.dandelion(held)) return true;
@@ -163,74 +157,30 @@ public final class MagicHatch extends MTEHatch {
 
     int waivers(int tier) {
         ItemStack first = func_70301_a(0);
-        if (type == 1) return trophy(1, first) && MagicSources.Soul.tier(first) >= Math.max(1, tier) ? 2 : 0;
+        if (type == 1) return MagicWorks.loaded(1) && trophy(1, first) && MagicSources.Soul.tier(first) >= Math.max(1, tier) ? 2 : 0;
         if (type == 0) return trophy(0, first) ? 1 : 0;
         return (trophy(2, first) ? 4 : 0) | (trophy(3, func_70301_a(1)) ? 8 : 0);
     }
 
-    private boolean relic(EntityPlayer player) {
-        int index = player.field_71071_by.field_70461_c;
-        if (index < 0 || index >= 9) return false;
-        ItemStack held = player.field_71071_by.field_70462_a[index];
-        int slot = type == 2 && (held == null ? func_70301_a(0) == null : trophy(3, held)) ? 1 : 0;
-        ItemStack current = func_70301_a(slot);
-        if (held == null && current != null) {
-            func_70299_a(slot, null);
-            player.field_71071_by.field_70462_a[index] = current;
-            tell(player, NAME[type] + " · 已取回 " + current.func_82833_r());
-        } else if (current == null && trophy(type + slot, held)) {
-            func_70299_a(slot, player.field_71071_by.func_70298_a(index, 1));
-            tell(player, NAME[type] + " · 已常驻 " + func_70301_a(slot).func_82833_r());
-        } else return false;
-        player.field_71071_by.func_70296_d();
-        func_70296_d();
-        return true;
+    boolean accepts(int slot, ItemStack item) {
+        if (!isValidSlot(slot) || item == null || item.field_77994_a <= 0 || JingweiMarkers.carrier(item)) return false;
+        if (type == 1) return MagicWorks.loaded(1) && MagicSources.Soul.tier(item) > 0;
+        return trophy(type + slot, item);
     }
-
-    private void orbClick(EntityPlayer player) {
-        int index = player.field_71071_by.field_70461_c;
-        if (index < 0 || index >= 9) return;
-        // Only move the actual inventory slot, never a synthetic held item returned by a compatibility hook.
-        ItemStack held = player.field_71071_by.field_70462_a[index];
-        ItemStack orb = func_70301_a(0);
-        if (orb != null && held == null) {
-            func_70299_a(0, null);
-            player.field_71071_by.field_70462_a[index] = orb;
-            tell(player, "血契仓 · 已取回血球");
-        } else if (orb == null && MagicWorks.loaded(1) && MagicSources.Soul.tier(held) > 0) {
-            func_70299_a(0, player.field_71071_by.func_70298_a(index, 1));
-            tell(player, "血契仓 · 已接入 " + MagicSources.Soul.tier(held) + " 阶血球");
-        } else {
-            if (orb == null || !MagicWorks.loaded(1) || MagicSources.Soul.tier(orb) <= 0)
-                tell(player, "血契仓 · 请手持一枚已绑定的气血宝珠右击");
-            else tell(player, "血契仓 · " + MagicSources.Soul.tier(orb) + " 阶 · "
-                    + new MagicSources.Soul(orb).balance() + " LP · 空手右击取回");
-            return;
-        }
-        player.field_71071_by.func_70296_d();
-        func_70296_d();
+    boolean canUse(EntityPlayer player) {
+        IGregTechTileEntity b = getBaseMetaTileEntity();
+        return b != null && b.getMetaTileEntity() == this && player.field_70170_p == b.getWorld()
+            && player.func_70092_e(b.getXCoord()+.5, b.getYCoord()+.5, b.getZCoord()+.5) <= 64
+            && (b.isClientSide() || isValid() && VoidEndpoint.installed(b) && b.func_70300_a(player) && permitted(b, player));
     }
-
     @Override public boolean onRightclick(IGregTechTileEntity base, EntityPlayer player) {
-        if (!base.isServerSide()) return true;
-        if (type == 1) {
-            if (permitted(base, player)) orbClick(player);
-            else tell(player, "血契仓 · 仅限所属团队操作");
-            return true;
+        if (base.isServerSide()) {
+            if (canUse(player)) cpw.mods.fml.common.network.internal.FMLNetworkHandler.openGui(player, Industry.instance,
+                MagicMenu.GUI, base.getWorld(), base.getXCoord(), base.getYCoord(), base.getZCoord());
+            else tell(player, NAME[type] + "  仅限所属团队操作");
         }
-        if (permitted(base, player) && relic(player)) return true;
-        int pages = Math.max(1, (stock.size() + 5) / 6);
-        page %= pages;
-        tell(player, NAME[type] + " · " + (fault ? "采集异常，已关闭" : charging ? "采集中" : "螺丝刀开启采集")
-            + " · " + (page + 1) + "/" + pages);
-        int i = 0;
-        for (Map.Entry<String, Integer> e : stock.entrySet()) {
-            if (i++ / 6 == page) tell(player, MagicCost.unit(e.getKey()) + " × " + e.getValue());
-        }
-        page++;
         return true;
     }
-
     @Override public boolean isFacingValid(ForgeDirection d) { return d != ForgeDirection.UNKNOWN; }
     @Override public boolean isAccessAllowed(EntityPlayer p) { return true; }
     @Override public boolean doesFillContainers() { return false; }

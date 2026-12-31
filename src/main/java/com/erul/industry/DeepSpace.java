@@ -165,11 +165,19 @@ final class DeepSpace {
         Storage(Materials[] metals) {
             super("gt.blockmetal.erulindustry", metals, block, new IIconContainer[metals.length]);
             Arrays.fill(mBlockIcons, Textures.BlockIcons.BLOCK_ALUMINIUM);
+            if (cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()) registerCastings();
+        }
+
+        @SideOnly(Side.CLIENT)
+        private void registerCastings() {
+            for (int i = 0; i < COUPLED.length; i++)
+                mBlockIcons[ALLOYS.length + i] = Textures.BlockIcons.custom(Industry.ID, "metals/" + COUPLED[i].key + "_block");
         }
 
         @Override @SideOnly(Side.CLIENT)
         public int func_149741_i(int meta) {
             if (meta < 0 || meta >= mMats.length) return 0xFFFFFF;
+            if (meta >= ALLOYS.length && meta < ALLOYS.length + COUPLED.length) return 0xFFFFFF;
             short[] rgb = mMats[meta].mRGBa;
             return rgb[0] << 16 | rgb[1] << 8 | rgb[2];
         }

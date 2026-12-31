@@ -26,7 +26,7 @@ public final class SubspaceBlocks {
         Layout(int bits) { this.bits = bits; }
     }
 
-    public enum Part {
+    public enum Part implements PanelEdges.Surface {
         CASING(0, "subspace_casing", Layout.PLANE),
         FRAME(1, "reinforced_structural_frame", Layout.PATH),
         ARMOR(2, "heavy_shielding_casing", Layout.PLANE),
@@ -54,6 +54,12 @@ public final class SubspaceBlocks {
             this.layout = layout;
         }
 
+        @Override public boolean joins(IBlockAccess w, int x, int y, int z, ForgeDirection f) {
+            Block near = w.func_147439_a(x,y,z);
+            if ((near != block() || w.func_72805_g(x,y,z) != meta)
+                && (this != CASING || !PanelEdges.port(w,x,y,z,near,null))) return false;
+            return PanelEdges.exposed(w,x,y,z,f,this == CASING,this == GLASS ? WINDOW : null);
+        }
         public Block block() { return this == GLASS ? WINDOW : STOCK; }
         public ItemStack stack() { return new ItemStack(block(), 1, meta); }
     }
@@ -100,43 +106,8 @@ public final class SubspaceBlocks {
         }
     }
 
-    // Right, up in the native RenderBlocks UV basis for down, up, north, south, west, east.
-    private static final int[][] UV = {
-        {1,0,0, 0,0,-1}, {1,0,0, 0,0,-1}, {-1,0,0, 0,1,0},
-        {1,0,0, 0,1,0}, {0,0,1, 0,1,0}, {0,0,-1, 0,1,0}
-    };
-
-    private static boolean joins(Part p, IBlockAccess w, int x, int y, int z, ForgeDirection face) {
-        Block near=w.func_147439_a(x,y,z);
-        if (near != p.block() || w.func_72805_g(x,y,z) != p.meta) {
-            if(p!=Part.CASING || near!=gregtech.api.GregTechAPI.sBlockMachines)return false;
-            Object te=w.func_147438_o(x,y,z);
-            if(!(te instanceof gregtech.api.interfaces.tileentity.IGregTechTileEntity))return false;
-            Object m=((gregtech.api.interfaces.tileentity.IGregTechTileEntity)te).getMetaTileEntity();
-            if(!(m instanceof PulseTile) && !(m instanceof StabilizerTile) && !(m instanceof SubspacePlant) && !(m instanceof gregtech.api.metatileentity.implementations.MTEHatch &&
-                ((gregtech.api.metatileentity.implementations.MTEHatch)m).getCasingTexture()==PulseTile.casing))return false;
-        }
-        Block front = w.func_147439_a(x+face.offsetX, y+face.offsetY, z+face.offsetZ);
-        return !(p==Part.CASING && front==gregtech.api.GregTechAPI.sBlockMachines) && !front.func_149662_c() && !(p == Part.GLASS && front == WINDOW);
-    }
-
-    // Low bits: U,R,D,L. High bits: missing inner corners UR,RD,DL,LU.
     static int mask(Part p, IBlockAccess w, int x, int y, int z, int side) {
-        int bits = p.layout.bits;
-        if (bits == 0 || side < 0 || side >= UV.length) return 0;
-        int[] u = UV[side];
-        ForgeDirection f = ForgeDirection.getOrientation(side);
-        int m = 0;
-        if ((bits & 1) != 0 && joins(p,w,x+u[3],y+u[4],z+u[5],f)) m |= 1;
-        if ((bits & 2) != 0 && joins(p,w,x+u[0],y+u[1],z+u[2],f)) m |= 2;
-        if ((bits & 4) != 0 && joins(p,w,x-u[3],y-u[4],z-u[5],f)) m |= 4;
-        if ((bits & 8) != 0 && joins(p,w,x-u[0],y-u[1],z-u[2],f)) m |= 8;
-        if (p.layout != Layout.PLANE) return m;
-        if ((m&3)==3 && !joins(p,w,x+u[0]+u[3],y+u[1]+u[4],z+u[2]+u[5],f)) m |= 16;
-        if ((m&6)==6 && !joins(p,w,x+u[0]-u[3],y+u[1]-u[4],z+u[2]-u[5],f)) m |= 32;
-        if ((m&12)==12 && !joins(p,w,x-u[0]-u[3],y-u[1]-u[4],z-u[2]-u[5],f)) m |= 64;
-        if ((m&9)==9 && !joins(p,w,x-u[0]+u[3],y-u[1]+u[4],z-u[2]+u[5],f)) m |= 128;
-        return m;
+        return PanelEdges.mask(p,p.layout.bits,w,x,y,z,side);
     }
 
     static boolean validPanel(int i){return valid(Layout.PLANE,i);}

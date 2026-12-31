@@ -40,9 +40,9 @@ final class DispatchInput {
         if(!bus.supportsFluids()) return reject("总成不支持流体");
         String name;
         boolean linked=false;
-        if(m instanceof JingweiMirror) return reject("请直连经纬主仓");
+        if(m instanceof JingweiMirror) return reject("请直连超集成主仓");
         if(m instanceof Jingwei) {
-            name="经纬"; linked=((Jingwei)m).hasMirrors();
+            name="超集成总成"; linked=((Jingwei)m).hasMirrors();
         } else if(m instanceof MTEHatchCraftingInputME) {
             name="GT 原版"; linked=!((MTEHatchCraftingInputME)m).getProxyHatches().isEmpty();
         } else if(Tenkei.hatch(m)) {

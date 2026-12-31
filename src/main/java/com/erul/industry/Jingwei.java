@@ -72,6 +72,7 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     boolean locked;
     int capacity = 1024;
     long version;
+    String alias = "";
     String identity = UUID.randomUUID().toString();
 
     public static void register() {
@@ -111,7 +112,7 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     }
     public static void recipesChanged() { recipeEpoch++; }
 
-    Jingwei(int id) { super(id, "jingwei", "经纬 ME 超集成样板总成"); }
+    Jingwei(int id) { super(id, "jingwei", "ME 超集成样板总成"); }
     Jingwei(String name, String[] description, ITexture[][][] textures) { super(name, description, textures); }
     @Override public Jingwei newMetaEntity(IGregTechTileEntity base) {
         return new Jingwei(mName, mDescriptionArray, mTextures);
@@ -132,6 +133,16 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
                 && security.hasPermission(player, SecurityPermissions.INJECT);
         } catch (GridAccessException offline) { return false; }
     }
+    @Override public boolean onWireCutterRightClick(ForgeDirection side, ForgeDirection wrench, EntityPlayer player,
+            float x, float y, float z, ItemStack tool) {
+        if (!player.func_70093_af()) return super.onWireCutterRightClick(side, wrench, player, x, y, z, tool);
+        IGregTechTileEntity base = getBaseMetaTileEntity();
+        if (base.isServerSide() && access(player) && base.func_70300_a(player))
+            cpw.mods.fml.common.network.internal.FMLNetworkHandler.openGui(player, Industry.instance, JingweiName.GUI,
+                base.getWorld(), base.getXCoord(), base.getYCoord(), base.getZCoord());
+        return true;
+    }
+
     @Override public void onLeftclick(IGregTechTileEntity base, EntityPlayer player) {
         if (base.isServerSide() && JingweiMirror.stick(player.func_70694_bm()) && owner(player) && permits(player)) {
             JingweiMirror.write(this, player.func_70694_bm());
@@ -233,9 +244,8 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     }
     private boolean offerable(JingweiPattern pattern) {
         if (pattern.slot >= capacity || !pattern.active()) return false;
-        // NAC and some native GT controllers have no recipe map before a delivery. A connected
-        // factory, on the other hand, must not promise an unresolved or chance-only product.
-        return !network.factories() || pattern.current(this) && !pattern.binding.isEmpty()
+        // NAC resolves legacy boards on dispatch. Other controllers need a live exact route.
+        return network.nativeOnly() || pattern.current(this) && !pattern.binding.isEmpty()
             && pattern.options.containsKey(pattern.binding);
     }
     private void index() {
@@ -250,11 +260,19 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     }
     @Override public void provideCrafting(ICraftingProviderHelper helper) {
         if (!operational()) return;
+        network.validate();
         index();
         for (JingweiPattern pattern : advertised.values()) helper.addCraftingOption(this, pattern.details);
     }
+    JingweiPattern dispatchTarget(ICraftingPatternDetails pattern) {
+        JingweiPattern target = advertised.get(pattern);
+        return target != null && target.automatic && target.multiplier == 1 && offerable(target)
+            && target.current(this) && target.resolved() ? target : null;
+    }
+
     @Override public boolean pushPattern(ICraftingPatternDetails pattern, InventoryCrafting table) {
         if (pattern == null || table == null || isBusy()) return false;
+        network.validate();
         index();
         JingweiPattern target = advertised.get(pattern);
         if (target == null || !offerable(target)) return false;
@@ -377,6 +395,7 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     private void save(NBTTagCompound tag) {
         // A paid job can still target an empty buffer after the last claim.
         tag.func_74778_a("JWId", identity);
+        tag.func_74778_a("JWAlias", alias);
         // Never bake a team's entitlement into a portable machine. Only pre-0.23 grants migrate.
         tag.func_74768_a("JWCapacity", Math.max(1024, legacyCapacity));
         tag.func_74757_a("JWTeamCapacity", legacyCapacity <= 1024);
@@ -398,6 +417,7 @@ public class Jingwei extends JingweiHatch implements IGridProxyable, IActionHost
     }
     @Override public void loadNBTData(NBTTagCompound tag) {
         super.loadNBTData(tag);
+        alias = JingweiName.clean(tag.func_74779_i("JWAlias"));
         String savedId = tag.func_74779_i("JWId");
         if (!savedId.isEmpty()) identity = savedId;
         legacyCapacity = tag.func_74767_n("JWTeamCapacity") ? 0 : Math.min(4096, tag.func_74762_e("JWCapacity"));

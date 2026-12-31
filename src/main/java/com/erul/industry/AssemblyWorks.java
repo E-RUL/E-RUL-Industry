@@ -50,7 +50,7 @@ final class AssemblyWorks {
         .maxIO(16, 1, 4, 0).minInputs(1, 0).frontend(AssemblyLineFrontend::new)
         .neiRecipeBackgroundSize(170, 90).neiTransferRect(88, 8, 18, 72).neiTransferRect(124, 8, 18, 72)
         .neiHandlerInfo(b -> b.setDisplayStack(controller()))
-        .neiSpecialInfoFormatter(info -> Collections.singletonList("天枢研发后免科研棒，实耗原材料"))
+        .neiSpecialInfoFormatter(info -> Collections.singletonList("研究后免科研棒，实耗原材料"))
         .build();
     private static final RecipeMap<?> BEC = RecipeMapBuilder.of("erulindustry.recipe.works.bec", FeedBackend::new)
         .maxIO(16, 1, 4, 0).minInputs(1, 1).frontend(AssemblyLineFrontend::new)
@@ -142,7 +142,7 @@ final class AssemblyWorks {
             "assembly line", r -> r.mOutput);
         reconcile(BEC, condensates, pending.condensates, (r, old) -> active(r)
             ? AssemblyCondensate.convert(r, old) : null, "condensate assembly", r -> r.getOutput(0));
-        LOG.info("Artificer CAL {}/{}, researched lines {}/{}, condensate {}/{} [{}; GT complete={}]",
+        LOG.info("Precision Assembly CAL {}/{}, researched lines {}/{}, condensate {}/{} [{}; GT complete={}]",
             CAL.getAllRecipes().size(), circuits.size(), LINE.getAllRecipes().size(),
             RecipeAssemblyLine.sAssemblylineRecipes.size(), BEC.getAllRecipes().size(), condensates.size(),
             late ? "settled" : "initial", GregTechAPI.sFullLoadFinished);
@@ -245,7 +245,7 @@ final class AssemblyWorks {
         return FactoryCharge.blocked("装配工艺不匹配");
     }
 
-    static boolean selectable(RecipeMap<?> map) { return map == CAL || map == LINE; }
+    static boolean selectable(RecipeMap<?> map) { return map == CAL || map == LINE || map != null && "erulindustry.recipe.magic.thaum_arcane".equals(map.unlocalizedName); }
 
     static FactoryCharge gate(String reason, IntSupplier capacity) {
         return new FactoryCharge() {

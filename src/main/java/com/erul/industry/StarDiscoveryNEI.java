@@ -91,9 +91,9 @@ public final class StarDiscoveryNEI extends TemplateRecipeHandler {
         int last = Math.min(StarMining.FAR, data.maxDistance);
         String chance = 100.0 / StarMining.ONE_IN + "%";
         Minecraft.func_71410_x().field_71466_p.func_78276_b("+ " + chance, 96, 8, 0xfff0c783);
-        line(23, data.getAsteroidNameLocalized() + "  ·  " + first + "–" + last, 0xffc0dcff);
+        line(23, data.getAsteroidNameLocalized() + "  " + first + "–" + last, 0xffc0dcff);
         line(33, StatCollector.func_74838_a("erul.star.per_job"), 0xfff0c783);
-        line(43, recipe.mEUt + " EU/t   ·   " + recipe.mDuration + " t", 0xffeeeeee);
+        line(43, recipe.mEUt + " EU/t  " + recipe.mDuration + " t", 0xffeeeeee);
         line(53, StatCollector.func_74837_a("erul.star.plasma", data.computation), 0xffeeeeee);
     }
 

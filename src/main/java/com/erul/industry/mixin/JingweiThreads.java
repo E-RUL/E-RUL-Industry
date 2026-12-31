@@ -41,8 +41,8 @@ public abstract class JingweiThreads extends ProcessingLogic implements JingweiN
                 && erul$jingweiOrder.available(erul$jingweiCount) != erul$jingweiCount) cir.setReturnValue(false);
     }
 
-    // The first itemCopies access is after preparing && canCommitInputs(), before any writes.
-    @Inject(method = "commitInputs", at = @At(value = "FIELD", target =
+    // 0.1.78 reads itemCopies twice. Debit once, after canCommitInputs and before writes.
+    @Inject(method = "commitInputs", at = @At(value = "FIELD", ordinal = 0, target =
         "Lcom/xyp/gtneverreset/common/machine/multiMachineBase/processing/RecipeThreadProcessingLogic;itemCopies:Ljava/util/Map;"),
         cancellable = true)
     private void erul$commitOrder(CallbackInfoReturnable<Boolean> cir) {

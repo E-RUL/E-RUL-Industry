@@ -16,7 +16,7 @@ public final class JingweiMirror extends JingweiHatch {
     private NBTTagCompound link;
     private Jingwei connected;
 
-    JingweiMirror(int id) { super(id, "jingwei_mirror", "经纬镜像"); }
+    JingweiMirror(int id) { super(id, "jingwei_mirror", "ME 超集成样板总成镜像"); }
     private JingweiMirror(String name, String[] description, ITexture[][][] textures) {
         super(name, description, textures);
     }

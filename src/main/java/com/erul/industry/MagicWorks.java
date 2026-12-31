@@ -79,7 +79,8 @@ final class MagicWorks {
         for (int id = 31922; id <= 31925; id++) {
             if (GregTechAPI.METATILEENTITIES[id] != null) throw new IllegalStateException("Occupied hatch " + id);
         }
-        for (int i = 0; i < 3; i++) HATCH[i] = new MagicHatch(i).getStackForm(1);
+        HATCH[0] = new AspectHatch().getStackForm(1);
+        for (int i = 1; i < 3; i++) HATCH[i] = new MagicHatch(i).getStackForm(1);
         HATCH[3] = new MagicPsiHatch().getStackForm(1);
         if (loaded(0)) MagicThaum.register();
         if (loaded(1)) MagicBlood.register();
@@ -93,11 +94,9 @@ final class MagicWorks {
 
     static void recipes() {
         ItemList[] parts = {ItemList.Emitter_UEV, ItemList.Electric_Pump_UEV,
-            ItemList.Conveyor_Module_UEV, ItemList.Field_Generator_UEV};
-        for (int i = 0; i < HATCH.length; i++) {
-            // The wired endpoint also satisfies the legacy reactor's VoidHatch classifier.
-            // Charge a full native input hatch so it cannot skip the original UIV progression.
-            ItemStack base = i == 3 ? VoidHatch.inputItem.func_77946_l() : ItemList.Hull_UEV.get(1);
+            ItemList.Conveyor_Module_UEV};
+        for (int i = 0; i < parts.length; i++) {
+            ItemStack base = ItemList.Hull_UEV.get(1);
             if (GTValues.RA.stdBuilder().itemInputs(base, ItemList.Sensor_UEV.get(2),
                     parts[i].get(2), ItemList.Circuit_Bioprocessor.get(4), GTUtility.getIntegratedCircuit(19 + i))
                     .fluidInputs(Materials.SolderingAlloy.getMolten(1152))
@@ -123,11 +122,9 @@ final class MagicWorks {
         // One posting per input choice, never a tree of cross-slot combinations.
         RecipeMap<?> map = RecipeMapBuilder.of("erulindustry.recipe.magic." + id, MagicIndex::new)
             .maxIO(16, 16, 4, 4).minInputs(0, 0).frontend(MagicFrontend::new)
-            .progressBarPos(88, 43).progressBarSize(20, 16).logoPos(89, 77)
             .neiRecipeBackgroundSize(186, 102).neiRecipeBackgroundOffset(5, 11)
             .neiHandlerInfo(b -> b.setDisplayStack(GregTechAPI.METATILEENTITIES[31920].getStackForm(1))
-                .setMaxRecipesPerPage(1).setWidth(186).setHeight(198).setWindowWidth(220))
-            .neiSpecialInfoFormatter(info -> MagicFrontend.conditions(info.recipe.getMetadata(PRICE), school))
+                .setShowOverlayButton(true).setMaxRecipesPerPage(1).setWidth(186).setHeight(198).setWindowWidth(220))
             .unificateOutputNEI(false).build();
         STAGES.put(map, new MagicWorks(school, title));
         return map;
@@ -150,9 +147,13 @@ final class MagicWorks {
 
     /** Keep GT's real builder output including alternatives, exact NBT, chances and zero-sized tools. */
     static boolean add(RecipeMap<?> map, GTRecipeBuilder builder, MagicCost cost) {
+        return add(map,builder,cost,false);
+    }
+
+    static boolean add(RecipeMap<?> map, GTRecipeBuilder builder, MagicCost cost, boolean grouped) {
         if (published || !STAGES.containsKey(map) || builder == null || cost == null
                 || builder.getDuration() <= 0 || builder.getEUt() <= 0) return false;
-        builder.metadata(PRICE, cost.freeze());
+        builder.metadata(PRICE, cost.freeze(builder.getDuration()));
         GTRecipe r = builder.getItemInputsOreDict() != null || builder.getFluidInputsInterchangeable() != null
             ? builder.buildWithAlt().orElse(null) : builder.build().orElse(null);
         if (r == null || !r.mEnabled || r.mHidden || r.mFakeRecipe || r.mSpecialItems != null
@@ -180,7 +181,16 @@ final class MagicWorks {
         }
         if (!consumes) return false;
         if (r instanceof GTRecipe_WithAlt) r = ExplicitRecipe.checked((GTRecipe_WithAlt) r);
-        if (r == null || map.findRecipeQuery().items(r.mInputs).fluids(r.mFluidInputs).checkCollision()) return false;
+        if (r == null) return false;
+        if (grouped) {
+            // The table has already assigned selectors to indistinguishable bills. GT's
+            // checkCollision ignores stack sizes and also accepts a proper subset. Only
+            // reject an identical row here, never a different operation on the same salt.
+            java.util.stream.Stream<GTRecipe> hits = map.findRecipeQuery().items(r.mInputs).fluids(r.mFluidInputs)
+                .dontCheckStackSizes(true).caching(false).findAll();
+            String identity = RecipeIdentity.key(map, r);
+            if (hits.anyMatch(old -> identity.equals(RecipeIdentity.key(map,old)))) return false;
+        } else if (map.findRecipeQuery().items(r.mInputs).fluids(r.mFluidInputs).checkCollision()) return false;
         return map.add(r) != null;
     }
 

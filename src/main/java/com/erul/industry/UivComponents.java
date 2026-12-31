@@ -60,6 +60,7 @@ enum UivComponents {
             component.assembly();
             component.coal();
         }
+        AdvancedComponents.register();
     }
 
     private RecipeAssemblyLine original() {
@@ -82,10 +83,10 @@ enum UivComponents {
         throw new IllegalStateException("Missing UIV component assembly line "+name());
     }
 
-    private static FluidStack[] fluids(FluidStack[] source) {
+    static FluidStack[] fluids(FluidStack[] source) {
         FluidStack[] result=new FluidStack[source.length];
         for (int i=0; i<source.length; i++) {
-            if (source[i].amount%4!=0) throw new IllegalStateException("Inexact UIV fluid cost");
+            if (source[i].amount%4!=0) throw new IllegalStateException("Inexact component fluid cost");
             result[i]=source[i].copy();
             result[i].amount/=4;
         }

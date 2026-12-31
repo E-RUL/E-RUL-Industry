@@ -26,14 +26,16 @@ final class JingweiPattern {
     final JingweiStock stock = new JingweiStock();
     ICraftingPatternDetails details;
     JingweiStock bill;
+    static final int MAX_MULTIPLIER = 65536;
     int multiplier = 1, priority;
-    boolean paused, refunding;
+    boolean paused, refunding, automatic = true;
     long revision;
     String binding = "";
     private long epoch = Jingwei.recipeEpoch;
     private long generation = -1;
     private boolean manual;
     private final String hint;
+    private final String requested;
     private PatternRoute preferred;
     final Map<String, PatternRoute> options = new LinkedHashMap<>();
 
@@ -41,12 +43,18 @@ final class JingweiPattern {
         this.slot = slot;
         encoded = stack.func_77946_l();
         encoded.field_77994_a = 1;
-        hint = encoded.func_77978_p() == null ? "" : encoded.func_77978_p().func_74779_i("erulJingweiMap");
+        NBTTagCompound tag = encoded.func_77978_p();
+        String local = tag == null ? "" : tag.func_74779_i("erulJingweiMap");
+        // A missing key means auto. GTNR treats an empty or ill-typed key as invalid.
+        String poolKey = "gtnrPatternRecipeMap";
+        requested = tag == null || !tag.func_74764_b(poolKey) ? null
+            : tag.func_150297_b(poolKey, 8) ? tag.func_74779_i(poolKey) : "";
+        hint = requested == null ? local : requested;
     }
     boolean active() { return !paused && !refunding && details != null && bill != null; }
 
     boolean decode(World world, int factor) {
-        if (!(encoded.func_77973_b() instanceof ICraftingPatternItem) || factor < 1 || factor > 65536
+        if (!(encoded.func_77973_b() instanceof ICraftingPatternItem) || factor < 1 || factor > MAX_MULTIPLIER
                 || !stock.empty() && factor != multiplier) return false;
         ICraftingPatternItem decoder = (ICraftingPatternItem) encoded.func_77973_b();
         try {
@@ -211,21 +219,38 @@ final class JingweiPattern {
 
     // Resolve the entire live union first. A caller's voltage, locks or polling order must
     // never break a tie between unrelated machines. Only an explicit selection stays pinned.
+    String issue = "missing";
     void classify(Jingwei ledger) {
         if (current(ledger)) return;
-        if (ledger.network.factories()) ledger.refreshPlans();
+        ledger.refreshPlans();
+        resolve(ledger);
+    }
+    // Detached preview: do not invalidate advertisements or change the installed board.
+    void resolve(Jingwei ledger) {
         options.clear();
         preferred = null;
         generation = ledger.network.generation;
         epoch = Jingwei.recipeEpoch;
-        if (details == null || ledger.known.isEmpty() || "erulindustry.recipe.mega.nano".equals(hint)) return;
+        if (details == null || ledger.known.isEmpty() || "".equals(requested)
+                || "erulindustry.recipe.mega.nano".equals(hint)) return;
         try {
+            PatternRoute.Diagnosis diagnosis = new PatternRoute.Diagnosis();
+            diagnosis.network = ledger.network;
             for (PatternRoute match : PatternRoute.find(ledger.network.maps(), details,
-                    tools, recorded, ledger.common, ledger.shared)) options.put(match.key, match);
+                    tools, recorded, ledger.common, ledger.shared, diagnosis)) {
+                if (requested == null || requested.equals(match.map.unlocalizedName)) options.put(match.key, match);
+            }
+            issue = diagnosis.message();
         } catch (RuntimeException malformed) {
+            issue = "check_failed";
             options.clear();
         }
-        if (manual || !stock.empty() || !binding.isEmpty() && !options.containsKey(binding)) {
+        // A saved automatic route is a hint. Only an idle, unpinned board may
+        // rediscover its one exact recipe after the server rebuilds its maps.
+        // Never redirect an accepted delivery or a player's deliberate choice.
+        boolean stale = !binding.isEmpty() && !options.containsKey(binding);
+        boolean uniqueMagic = stale && options.size() == 1 && MagicWorks.school(options.values().iterator().next().map) >= 0;
+        if (manual || !stock.empty() || stale && !uniqueMagic) {
             preferred = options.get(binding);
         } else {
             PatternRoute single = null;
@@ -252,6 +277,7 @@ final class JingweiPattern {
         tag.func_74768_a("Slot", slot);
         tag.func_74782_a("Pattern", encoded.func_77955_b(new NBTTagCompound()));
         tag.func_74768_a("Factor", multiplier);
+        tag.func_74757_a("BatchOrder", automatic);
         tag.func_74768_a("Priority", priority);
         tag.func_74757_a("ManualRoute", manual);
         tag.func_74757_a("Paused", paused);
@@ -265,6 +291,7 @@ final class JingweiPattern {
         ItemStack item = ItemStack.func_77949_a(tag.func_74775_l("Pattern"));
         if (item == null) return null;
         JingweiPattern pattern = new JingweiPattern(tag.func_74762_e("Slot"), item);
+        pattern.automatic = tag.func_74767_n("BatchOrder");
         pattern.multiplier = Math.max(1, tag.func_74762_e("Factor"));
         pattern.priority = tag.func_74762_e("Priority");
         pattern.paused = tag.func_74767_n("Paused");

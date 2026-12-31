@@ -87,7 +87,7 @@ public final class PulseScreen extends GuiContainer {
         box(0,0,W,H,0x0a0d14);box(2,2,W-4,H-4,0x555b67);box(3,3,W-6,H-6,0x1d222c);
         box(9,9,W-18,24,0x111620);box(9,9,3,24,GOLD);box(15,36,414,1,0x674e3a);
         text(menu.pod==null?"虚能探测震爆器":"亚空间裂隙稳定器",19,26,13,WHITE,false);text(menu.pod==null?"V O I D   /   3 2":"L O C K   /   0 6",136,25,8,GOLD,false);
-        center("维度 "+a[16]+"     ·     "+a[8]+"   /   "+a[9]+"   /   "+a[10],menu.tile==null?321:275,25,8.5f,SOFT);
+        center("维度 "+a[16]+"  "+a[8]+"   /   "+a[9]+"   /   "+a[10],menu.tile==null?321:275,25,8.5f,SOFT);
         if(menu.tile!=null)button(14,"安装位",361,11,65,GOLD);
         for(int x:new int[]{10,313}){box(x,43,121,165,0x121720);box(x,43,121,1,0x545e70);}
         g.setPaint(new RadialGradientPaint(222,124,91,new float[]{0,1},new Color[]{new Color(0x28273e),new Color(0x10141d)}));
@@ -121,19 +121,19 @@ public final class PulseScreen extends GuiContainer {
             int capacity=power*RiftControl.CAPACITY;
             String percent=capacity==0?"—":String.format(java.util.Locale.ROOT,"%.1f %%",100.*a[28]/capacity);
             line("约束负载  /  总能力 EU/t",percent+"  /  "+IndustryScreen.num(capacity),321,75,VIOLET);
-        }else line("中央区域",a[12]>=0?(a[12]<PulseTiming.END?"正在撕裂":"已有裂隙"):a[7]==6?"空间干涉":a[7]==3?"等待复核":a[7]==4?"目标已改变":a[3]>=SCAN?"定位完成 · 可用":phase==SURVEY?"扫描中":"尚未探测",321,75,VIOLET);
+        }else line("中央区域",a[12]>=0?(a[12]<PulseTiming.END?"正在撕裂":"已有裂隙"):a[7]==6?"空间干涉":a[7]==3?"等待复核":a[7]==4?"目标已改变":a[3]>=SCAN?"定位完成  可用":phase==SURVEY?"扫描中":"尚未探测",321,75,VIOLET);
         line("接入数  /  有效约束",unknown>0?"待复核":(6-RiftLedger.count(a[11],1))+"   /   "+power,321,103,power>0?GREEN:GOLD);
         line("虚能逸出上限  /  点每刻",phase==OPEN?IndustryScreen.num(a[32]):"—",321,131,WHITE);
-        line("锚定核心  /  已投 · 需求 · 缺",phase==OPEN?a[25]+" / "+a[26]+" / "+max(0,a[26]-a[25]):"—",321,159,SOFT);
+        line("锚定核心  /  已投  需求  缺",phase==OPEN?a[25]+" / "+a[26]+" / "+max(0,a[26]-a[25]):"—",321,159,SOFT);
         String danger;
-        if(a[18]!=0)danger="旧失稳记录 · 已终止";
-        else if(a[31]==0 || unknown>0)danger="暂停 · 等待复核";
+        if(a[18]!=0)danger="旧失稳记录  已终止";
+        else if(a[31]==0 || unknown>0)danger="暂停  等待复核";
         else if(a[27]>0)danger="正在缝合";
-        else if(phase!=OPEN)danger=power>0?"供能就绪":"无约束 · 失稳风险";
+        else if(phase!=OPEN)danger=power>0?"供能就绪":"无约束  失稳风险";
         else if(power==0 && a[30]<RiftControl.GRACE)danger="失电宽限  "+(RiftControl.GRACE-a[30])+" 刻";
         else if(power==0)danger="侵蚀爆炸  "+(RiftControl.FULL-a[13])+" 刻";
-        else if(a[13]>=960)danger="低稳定度 · 危险";
-        else if(a[28]>power*RiftControl.CAPACITY)danger="潮峰 · 余量不足";
+        else if(a[13]>=960)danger="低稳定度  危险";
+        else if(a[28]>power*RiftControl.CAPACITY)danger="潮峰  余量不足";
         else danger="约束生效";
         line("安全状态",danger,321,187,phase==OPEN?accent:power>0?GREEN:GOLD);
         g.translate(222,124);
@@ -159,7 +159,7 @@ public final class PulseScreen extends GuiContainer {
         center(phase==OPEN?"裂隙稳定度":phase==SHOT?"震爆释放":(phase==SURVEY?"探测 ":"同步 ")+nodes+" / 32",0,24,8,SOFT);g.translate(-222,-124);
         String note=a[7]>0?WARN[a[7]]:"";if(a[17]>0&&a[7]==1)note="缺块  "+a[PulseMenu.N+1]+" / "+a[PulseMenu.N+2]+" / "+a[PulseMenu.N+3];
         if(phase==OPEN && a[18]==0 && a[27]==0 && a[31]!=0 && power==0)
-            note="预计侵蚀半径 "+a[33]+" 格 · 命中致死";
+            note="预计侵蚀半径 "+a[33]+" 格，命中致死";
         if(port>=0)note=(a[8]+RiftControl.x(port,a[20]))+" / "+a[9]+" / "+(a[10]+RiftControl.z(port,a[20]))+"  "+SOCKET[(a[11]>>>(3*port))&7];
         if(!note.isEmpty()){box(141,192,162,16,0x301e28);center(note,222,204,9,RED);}
         String[] keys={"结构检测","空间探测",phase==CHARGE?"暂停蓄能":"开始蓄能","执行震爆",a[1]==0?"启动主机":"关闭主机"};

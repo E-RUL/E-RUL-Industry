@@ -608,7 +608,7 @@ final class DispatchPanel {
         if(bought(selected)) return selected==Node.WIRELESS?(tile.wireless()?"无线供电已接通":"无线供电已关闭"):"";
         if(selected==Node.THEFT && !eligible(selected)) return "前置    无线供电";
         if(!eligible(selected)) return selected==Node.WIRELESS?"三条支线满级后解锁":"前置    "+selected.branch.title+" "+"III".substring(0,selected.rank-1);
-        return "在天枢研发，进度全队共享";
+        return "在研发中心研究，进度全队共享";
     }
     private void tree() {
         title(TREE,()->"科研升级");
@@ -631,7 +631,7 @@ final class DispatchPanel {
         for(int i=0;i<3;i++) material(107+27*i,i);
         box(113,189,105,1,LINE);
         text(113,191,105,25,MUTED,false,this::hint);
-        text(10,224,68,19,GOLD,true,()->bought(selected)?"已解锁":"天枢研发");
+        text(10,224,68,19,GOLD,true,()->bought(selected)?"已解锁":"中心研究");
         button(82,224,68,19,()->selected==Node.WIRELESS && tile.upgrades!=null && tile.upgrades.gridUnlocked()?
             (tile.wireless()?"切回有线":"接通无线"):"科研点",()->{
             if(selected==Node.WIRELESS && tile.upgrades!=null && tile.upgrades.gridUnlocked()) feedback=tile.toggleGrid(player,viewed);

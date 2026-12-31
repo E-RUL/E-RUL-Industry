@@ -202,11 +202,11 @@ final class MagnetFuel {
         supportMetal(Iron);
         supportMetal(Neutronium);
         for (int i = 0; i < HEAT.length; i++) {
-            String info = "线圈 " + (i + 1) + " 级起 · 顶配 " + HEAT[i] + " EU/L";
+            String info = "线圈 " + (i + 1) + " 级起  顶配 " + HEAT[i] + " EU/L";
             int[] flow = flowRates(i);
             recipe().fluidInputs(plasma(i, 1)).duration(20).eut(0)
-                .setNEIDesc(info, "核心 I～III · " + flow[1] + " / " + flow[2] + " / " + flow[3] + " L/s",
-                    "核心 IV～VI · " + flow[4] + " / " + flow[5] + " / " + flow[6] + " L/s",
+                .setNEIDesc(info, "核心 I～III  " + flow[1] + " / " + flow[2] + " / " + flow[3] + " L/s",
+                    "核心 IV～VI  " + flow[4] + " / " + flow[5] + " / " + flow[6] + " L/s",
                     "按供料和动力仓负载调节").fake().addTo(MAP);
             for (Map.Entry<Fluid, Supplement> entry : supplements.entrySet()) {
                 Supplement s = entry.getValue();
@@ -214,13 +214,13 @@ final class MagnetFuel {
                 String ratio = "每 " + s.plasmaLitres + " L 等离子体最多同化 " + s.inputLitres + " L";
                 recipe(GTUtility.getIntegratedCircuit(20))
                     .fluidInputs(plasma(i, s.plasmaLitres), new FluidStack(entry.getKey(), s.inputLitres))
-                    .duration(20).eut(0).setNEIDesc(s.grade == 2 ? "核心 VI · 线圈 III" : info,
-                        "主控电路 20 · 满额 +" + s.value + "%", ratio, "按实投量增发").fake().addTo(MAP);
+                    .duration(20).eut(0).setNEIDesc(s.grade == 2 ? "核心 VI  线圈 III" : info,
+                        "主控电路 20  满额 +" + s.value + "%", ratio, "按实投量增发").fake().addTo(MAP);
             }
         }
         for (Materials m : new Materials[]{Iron, Uranium, Naquadah, Neutronium, CosmicNeutronium, Infinity}) {
             recipe(GTUtility.getIntegratedCircuit(21), m.getIngots(1)).fluidInputs(plasma(2, PLASMA_PER_INGOT))
-                .duration(20).eut(0).setNEIDesc("核心 VI · 主控电路 21", "普通或 ME 输入总线 · 满额 +" + price(m) + "%",
+                .duration(20).eut(0).setNEIDesc("核心 VI  主控电路 21", "普通或 ME 输入总线  满额 +" + price(m) + "%",
                     "每 " + PLASMA_PER_INGOT + " L 最多同化一锭", "金属粒、锭、块按材料含量折算").fake().addTo(MAP);
         }
     }
